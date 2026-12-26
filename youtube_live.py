@@ -88,14 +88,16 @@ def resolve_live_video_id(target: str) -> Optional[str]:
         yt = _load_yt_service()
         if yt is not None:
             try:
-                res = yt.liveBroadcasts().list(part="id,snippet,status", broadcastStatus="active", mine=True).execute()
+                res = yt.liveBroadcasts().list(part="id,snippet,status", broadcastStatus="active").execute()
                 items = res.get("items") or []
                 if items:
-                    return str(items[0]["id"])
+                    vid = str(items[0]["id"])
+                    logger.info("Broadcast activo detectado via OAuth: %s", vid)
+                    return vid
             except Exception as exc:
-                logger.debug("liveBroadcasts lookup aviso: %s", str(exc)[:90])
+                logger.warning("liveBroadcasts lookup aviso: %s", str(exc)[:120])
 
-    # 2. Public /@handle/live canonical check (0 quota)
+    # 2. Public /@handle/live canonical check (0 quota, STRICT to avoid random video IDs)
     try:
         url = f"https://www.youtube.com/@{clean_handle}/live"
         r = requests.get(
@@ -106,14 +108,13 @@ def resolve_live_video_id(target: str) -> Optional[str]:
         )
         if r.status_code == 200:
             html = r.text
-            # Ensure it is genuinely a live broadcast page
-            if '"isLive":true' in html or '"isLiveNow":true' in html or '"liveBroadcastDetails"' in html:
+            is_live_flag = ('"isLiveNow":true' in html) or ('"isLive":true' in html and '"liveBroadcastDetails"' in html)
+            if is_live_flag:
                 m_can = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})"', html)
                 if m_can:
-                    return m_can.group(1)
-                m_vid = re.search(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
-                if m_vid:
-                    return m_vid.group(1)
+                    vid = m_can.group(1)
+                    logger.info("Broadcast activo detectado via /@%s/live: %s", clean_handle, vid)
+                    return vid
     except Exception as exc:
         logger.debug("Public YouTube /live lookup aviso: %s", str(exc)[:90])
     return None
@@ -148,7 +149,7 @@ class YouTubeLiveListener:
 
     async def run(self, target: str) -> None:
         self.want_connect = True
-        backoffs = (10, 20, 30)
+        backoffs = (6, 8, 12)
         attempt = 0
 
         while self.want_connect:
@@ -189,12 +190,17 @@ class YouTubeLiveListener:
             self.on_log("error", f"pytchat no inició ({vid}): {str(exc)[:90]}")
             return False
 
+        started_at = time.time()
+        saw_any = False
+        logger.info("pytchat conectado a video_id=%s", vid)
         try:
             while self.want_connect and await asyncio.to_thread(chat.is_alive):
                 data = await asyncio.to_thread(chat.get)
-                items = await asyncio.to_thread(data.sync_items)
+                items = await asyncio.to_thread(lambda: list(data.sync_items()))
                 for c in items:
-                    author = str(getattr(getattr(c, "author", None), "name", "Espectador") or "Espectador")
+                    saw_any = True
+                    author_obj = getattr(c, "author", None)
+                    author = str(getattr(author_obj, "name", "Espectador") or "Espectador")
                     msg = str(getattr(c, "message", "") or "").strip()
                     ctype = str(getattr(c, "type", "textMessage") or "textMessage")
                     if ctype == "superChat":
@@ -207,6 +213,9 @@ class YouTubeLiveListener:
                     elif msg:
                         await self.on_comment(author, msg)
                 await asyncio.sleep(1.5)
+            if not saw_any and (time.time() - started_at) < 4.0:
+                logger.warning("pytchat terminó rápido (<4s) sin datos para %s; usando API oficial.", vid)
+                return False
             return True
         except asyncio.CancelledError:
             raise
@@ -230,8 +239,16 @@ class YouTubeLiveListener:
             items = meta.get("items") or []
             chat_id = ((items[0].get("liveStreamingDetails") or {}).get("activeLiveChatId")) if items else None
             if not chat_id:
+                b_res = await asyncio.to_thread(
+                    lambda: yt.liveBroadcasts().list(part="snippet", broadcastStatus="active").execute()
+                )
+                b_items = b_res.get("items") or []
+                if b_items:
+                    chat_id = (b_items[0].get("snippet") or {}).get("liveChatId")
+            if not chat_id:
                 self.on_log("error", f"YouTube LIVE ({vid}) sin activeLiveChatId.")
                 return
+            logger.info("YouTube Data API v3 liveChat conectado (video_id=%s)", vid)
             page_token = None
             first_pass = True
             while self.want_connect:

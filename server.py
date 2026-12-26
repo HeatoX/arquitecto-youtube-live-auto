@@ -181,8 +181,10 @@ STATE: Dict[str, Any] = {
 
 
 def _add_log(kind: str, text: str) -> None:
-    STATE["event_log"].append({"ts": time.strftime("%H:%M:%S"), "kind": kind, "text": str(text)[:200]})
+    msg = str(text)[:200]
+    STATE["event_log"].append({"ts": time.strftime("%H:%M:%S"), "kind": kind, "text": msg})
     STATE["event_log"] = STATE["event_log"][-40:]
+    logger.info("[%s] %s", str(kind).upper(), msg)
 
 
 def _push_recent_chat(user: str, comment: str, platform: str = "TT") -> None:

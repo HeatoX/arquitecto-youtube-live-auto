@@ -341,6 +341,8 @@ def main() -> int:
             },
         )
         if not args.dry_run:
+            log("Esperando 12s a que YouTube active el broadcast antes de conectar chat...")
+            time.sleep(12.0)
             safe_post("/api/youtube/connect", {"target": args.target})
             log(f"Solicitud de conexión enviada al chat de YouTube: {args.target}")
         else:
@@ -370,7 +372,7 @@ def main() -> int:
         closing_sent = False
         restarts = 0
         max_restarts = 5
-        next_status_ts = start_ts + 300.0
+        next_status_ts = start_ts + 120.0
 
         log(f"TRANSMISIÓN EN VIVO INICIADA — Duración programada: {args.duration_minutes} min.")
         while not stopping:
@@ -411,7 +413,7 @@ def main() -> int:
                     break
 
             if now >= next_status_ts:
-                next_status_ts = now + 300.0
+                next_status_ts = now + 120.0
                 try:
                     st = requests.get(f"{SERVER_URL}/api/state", timeout=3.0).json()
                     q = st.get("ai_quota") or {}
