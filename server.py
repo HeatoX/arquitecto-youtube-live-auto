@@ -29,7 +29,7 @@ from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from architect_brain import ArchitectBrain, is_safe_message, synthesize_architect_voice
+from architect_brain import ArchitectBrain, _first_name, is_safe_message, synthesize_architect_voice
 from visual_director import fetch_topic_visual
 from youtube_live import YouTubeLiveListener, verify_youtube_channel
 
@@ -50,7 +50,8 @@ STALE_CHAT_SEC = 55.0
 LIKE_MILESTONE_STEP = 500
 JOIN_GREET_COOLDOWN_SEC = 45.0
 JOIN_FRESH_WINDOW_SEC = 12.0
-IDLE_STORY_SEC = 11.0
+IDLE_STORY_SEC = 5.5
+CHAT_CONVERSATION_HOLD_SEC = 14.0
 CONNECT_WARMUP_SEC = 3.5
 CLOUD_LIVE_MODE = os.getenv("CLOUD_LIVE_MODE", "0") == "1"
 
@@ -65,6 +66,7 @@ _greeted_users: Set[str] = set()
 _seen_events: Dict[str, float] = {}
 _poll_voters: Set[str] = set()
 _last_join_greet_ts: float = 0.0
+_last_chat_activity: float = 0.0
 _tiktok_connected_at: float = 0.0
 _worker_task: Optional[asyncio.Task] = None
 _idle_task: Optional[asyncio.Task] = None
@@ -358,6 +360,7 @@ async def _execute_speak(
     STATE["last_activity"] = time.time()
     _speech_done_event.clear()
     _add_log("speak", f"[{mood.upper()}] {text}")
+    display_user = _first_name(user, user) if platform in ("TT", "YT") else user
 
     speaker = _pick_audio_speaker()
     await _broadcast(
@@ -366,7 +369,7 @@ async def _execute_speak(
             "speech_id": speech_id,
             "audio_url": f"/audio/{fname}",
             "text": text,
-            "user": user,
+            "user": display_user,
             "prompt": prompt,
             "mood": mood,
             "platform": platform,
@@ -424,10 +427,12 @@ async def _apply_gift_progress(user: str, count: int, tier: str) -> None:
 
 
 async def _handle_incoming_comment(user: str, comment: str, platform: str = "TT") -> None:
+    global _last_chat_activity
     if not is_safe_message(comment):
         return
     if _is_duplicate_event(f"{platform}:chat:{user.lower()}:{comment.lower()}", window_sec=600.0):
         return
+    _last_chat_activity = time.time()
     STATE["stats"]["messages"] += 1
     _record_joiner(user)
     _greeted_users.add(user.lower())
@@ -554,14 +559,20 @@ async def _worker_loop() -> None:
                 )
 
             elif kind == "challenge":
+                if not _queue.empty():
+                    logger.info("[QUEUE] Reto en espera pospuesto para responder primero al chat/regalo.")
+                    continue
                 seg = await asyncio.to_thread(
                     brain.generate_idle_segment,
                     STATE["active_topic"],
                     item.get("challenge_kind", ""),
                     STATE["recent_headlines"],
                 )
+                if not _queue.empty():
+                    logger.info("[QUEUE] Reto recién generado descartado para responder de inmediato al espectador.")
+                    continue
                 STATE["recent_headlines"].append(seg["headline"])
-                STATE["recent_headlines"] = STATE["recent_headlines"][-12:]
+                STATE["recent_headlines"] = STATE["recent_headlines"][-16:]
                 opts = seg.get("options") or []
                 is_quiz = bool(opts)
                 if is_quiz:
@@ -596,7 +607,7 @@ async def _idle_loop() -> None:
     global _last_join_greet_ts
     await asyncio.sleep(6)
     while True:
-        await asyncio.sleep(3)
+        await asyncio.sleep(1.5)
         if not (STATE["tiktok_connected"] or STATE["youtube_connected"] or (CLOUD_LIVE_MODE and STATE["youtube_want_connect"])):
             continue
         now = time.time()
@@ -639,6 +650,8 @@ async def _idle_loop() -> None:
                 continue
 
         if not STATE["auto_idle"]:
+            continue
+        if (now - _last_chat_activity) < CHAT_CONVERSATION_HOLD_SEC:
             continue
         if (now - STATE["last_activity"]) >= IDLE_STORY_SEC:
             STATE["last_activity"] = now
@@ -1023,9 +1036,11 @@ async def api_state():
 
 @app.post("/api/sim/chat")
 async def sim_chat(body: ChatIn):
+    global _last_chat_activity
     if not is_safe_message(body.comment):
         return JSONResponse({"ok": False, "error": "Mensaje filtrado por seguridad"}, status_code=400)
     plat = "YT" if str(body.platform).upper() == "YT" else "TT"
+    _last_chat_activity = time.time()
     STATE["stats"]["messages"] += 1
     _record_joiner(body.user)
     _push_recent_chat(body.user, body.comment, platform=plat)

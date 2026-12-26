@@ -266,6 +266,12 @@
     opacity: 0; transition: opacity 0.25s ease;
   }
   #question-pill.show { opacity: 1; }
+  #question-pill.reply-highlight {
+    background: linear-gradient(135deg, rgba(16, 26, 46, 0.92), rgba(28, 22, 8, 0.92));
+    border: 1.5px solid #ffe194;
+    box-shadow: 0 0 18px rgba(147, 197, 253, 0.42), 0 0 10px rgba(255, 225, 148, 0.35);
+    color: #fff6d1;
+  }
   #subtitle-box {
     background: rgba(4, 7, 14, 0.84); border: 1px solid rgba(232, 192, 104, 0.42);
     backdrop-filter: blur(12px); border-radius: 15px; padding: 8px 14px 11px;
@@ -849,10 +855,22 @@
         activeSpeechId = msg.speech_id || null;
         const qp = document.getElementById('question-pill');
         if (msg.user && msg.prompt) {
-          const ptag = msg.platform ? `[${msg.platform}] ` : '';
-          qp.textContent = `💬 ${ptag}${msg.user}: ${String(msg.prompt).slice(0, 72)}`;
+          const isViewerReply = (msg.platform === 'TT' || msg.platform === 'YT');
+          qp.classList.toggle('reply-highlight', isViewerReply);
+          if (isViewerReply) {
+            qp.textContent = `💬 RESPONDIENDO A ${String(msg.user).toUpperCase()}: "${String(msg.prompt).slice(0, 68)}"`;
+            if (msg.mood !== 'trivia') {
+              clearTimeout(chTimer);
+              document.getElementById('challenge-card').classList.remove('show');
+            }
+          } else {
+            qp.textContent = `📡 ${msg.user}: ${String(msg.prompt).slice(0, 72)}`;
+          }
           qp.classList.add('show');
-        } else { qp.classList.remove('show'); }
+        } else {
+          qp.classList.remove('show');
+          qp.classList.remove('reply-highlight');
+        }
         setSubtitleWords(msg.text);
         if (msg.visual) showTopicVisual(msg.visual, msg.duration_sec || 12);
         speaking = true; applyVideoState(); updateBgmGain(0.42);

@@ -39,6 +39,61 @@ OMNI_DOMAINS = (
     "Arquitectura Invisible del Poder y Estrategia Global",
 )
 
+OMNI_SUBTOPICS = (
+    "el punto Nemo en el océano Pacífico, el lugar más aislado del planeta",
+    "el mecanismo de Anticitera, la computadora astronómica de la antigua Grecia",
+    "el sonido Bloop captado bajo el Pacífico y los ruidos misteriosos del mar",
+    "el efecto Overview que cambia la mente de los astronautas al ver la Tierra",
+    "el bosque de Pando en Utah, un solo organismo vivo de miles de árboles",
+    "la paradoja del abuelo y las curvas temporales cerradas en relatividad",
+    "las líneas de Nazca en Perú y cómo sobreviven milenios sin borrarse",
+    "la inteligencia del pulpo con neuronas distribuidas en sus tentáculos",
+    "la ciudad subterránea de Derinkuyu en Turquía construida para 20 mil personas",
+    "Cruithne, el asteroide que sigue una órbita sincronizada con la Tierra",
+    "la estrella de Tabby y sus misteriosas caídas irregulares de brillo",
+    "el efecto Dunning-Kruger en la psicología humana y la falsa confianza",
+    "la señal Wow de 1977 captada por un radiotelescopio durante 72 segundos",
+    "el lago Vostok sellado bajo cuatro kilómetros de hielo en la Antártida",
+    "cómo el cerebro fabrica recuerdos falsos y el efecto Mandela",
+    "los tardígrados capaces de sobrevivir al vacío y radiación del espacio",
+    "la posible lluvia de diamantes dentro de Neptuno y Urano",
+    "cómo la dopamina y los bucles de recompensa controlan nuestra atención",
+    "la cámara anecoica de Microsoft donde oyes tu propio corazón y articulaciones",
+    "la resonancia Schumann y el pulso electromagnético entre la Tierra y la ionosfera",
+    "los papiros carbonizados de Herculano leídos con inteligencia artificial",
+    "el misterio de la materia bariónica perdida entre galaxias",
+    "la velocidad extrema de rotación de los púlsares o estrellas de neutrones",
+    "el efecto placebo y cómo el cerebro libera analgésicos reales ante la expectativa",
+    "los hongos radiotróficos descubiertos cerca de Chernóbil que aprovechan radiación",
+    "el mapa de Piri Reis de 1513 y los misterios de la cartografía antigua",
+    "la bioluminiscencia en las zonas abisales donde nunca llega la luz del sol",
+    "la paradoja de Olbers sobre por qué el cielo nocturno se ve oscuro",
+    "los cristales de tiempo cuánticos creados en laboratorio",
+    "el silbo gomero, un idioma completo transmitido mediante silbidos entre montañas",
+    "el sueño lúcido y qué áreas del cerebro se reactivan según la neurociencia",
+    "el Gran Atractor que arrastra a la Vía Láctea y a miles de galaxias",
+)
+
+_PURE_GREETING_RE = re.compile(
+    r"^(?:hola+|ola+|hl+|hey+|hi+|hello+|buenas?(?:\s+(?:tardes?|noches?|d[ií]as?))?|buenos?\s+d[ií]as?|saludos?(?:\s+a\s+todos?)?|qu[eé]\s+tal|c[oó]mo\s+est[aá]s?|todo\s+bien|aqui\s+estamos|presente|bendiciones)[!¡?¿.,\s]*$",
+    re.IGNORECASE,
+)
+
+CHAT_GREETING_REPLIES = (
+    "Qué tal, {user}. Bienvenido al directo. Dime, ¿qué misterio del universo, la ciencia o la historia te gustaría explorar hoy?",
+    "Hola, {user}. Te leo en el chat. Pregunta lo que quieras sobre el espacio, la ciencia, la historia oculta o la mente humana.",
+    "Buenas, {user}. Qué bueno verte por aquí. ¿Tienes algún tema en mente o prefieres un misterio de astronomía o psicología?",
+    "Bienvenido, {user}. El chat está abierto en vivo. Lanza tu pregunta sobre ciencia, historia antigua o fenómenos reales.",
+    "Qué tal, {user}. Aquí estoy atento a tus mensajes. ¿Sobre qué enigma te gustaría que conversemos ahora?",
+    "Hola, {user}. Pasa y pregunta con confianza: espacio, física, océanos, cerebro humano o historia. ¿Con qué empezamos?",
+    "Saludos, {user}. Ya te tengo en pantalla. Escribe tu duda y la analizamos en directo con datos reales.",
+    "Bienvenido al directo, {user}. ¿Qué curiosidad te trajo hoy: el cosmos, la mente humana o secretos de la historia?",
+    "Buenas, {user}. Me alegra leerte en vivo. Dime qué pregunta te intriga y te la respondo al instante.",
+    "Hola, {user}. Aquí estamos en directo respondiendo al chat. ¿Qué dato o misterio quieres que abramos?",
+    "Qué tal, {user}. Toma asiento. Escribe cualquier duda sobre ciencia o historia y seguimos el hilo juntos.",
+    "Bienvenido, {user}. Ya te leo claro. Cuéntame qué tema te da curiosidad y lo destripamos paso a paso.",
+)
+
 SYSTEM_PERSONA = (
     "Eres 'El Arquitecto', un anfitrión omnisciente con voz profunda y calmada en un LIVE interactivo. "
     "Combinas la claridad fascinante de un documentalista científico con la inteligencia directa de un estratega. "
@@ -157,6 +212,54 @@ FALLBACK_IDLE: List[Dict[str, Any]] = [
         "answer_keywords": [],
         "correct_answer": "",
     },
+    {
+        "type": "secret",
+        "headline": "EL PUNTO NEMO",
+        "speech": "El Punto Nemo en el Pacífico está tan lejos de cualquier tierra que los seres humanos más cercanos suelen ser los astronautas en la Estación Espacial. ¿Te atreverías a cruzar una zona así de solitaria?",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "LA SEÑAL WOW 1977",
+        "speech": "En agosto de 1977 un radiotelescopio captó una señal de radio de 72 segundos desde el espacio profundo tan intensa que el astrónomo escribió Wow en el margen. Nunca volvió a repetirse exactamente igual.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "trivia",
+        "headline": "MECANISMO DE ANTICITERA",
+        "speech": "En un naufragio griego apareció un reloj de engranajes de bronce de más de dos mil años capaz de predecir eclipses. ¿Dónde se encontró? A, frente a una isla griega; o B, en las costas de Egipto.",
+        "options": ["A) Isla griega", "B) Costas de Egipto"],
+        "answer_keywords": ["a", "griega", "grecia", "anticitera"],
+        "correct_answer": "Fue A: cerca de la isla griega de Anticitera, adelantándose por más de mil años a la relojería moderna.",
+    },
+    {
+        "type": "secret",
+        "headline": "DIAMANTES EN NEPTUNO",
+        "speech": "La presión extrema en el interior de Neptuno y Urano puede comprimir el carbono del metano hasta convertirlo en lluvia literal de diamantes. Imagina tormentas de gemas cayendo hacia un núcleo ardiente.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "EL CEREBRO DEL PULPO",
+        "speech": "Un pulpo no tiene un solo centro de mando: cerca de dos tercios de sus neuronas viven en sus tentáculos, lo que les permite tomar decisiones locales casi independientes. Es la mente alienígena más cercana que tenemos en la Tierra.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "PAPIROS DE HERCULANO",
+        "speech": "La erupción del Vesubio carbonizó cientos de rollos romanos en Herculano, imposibles de abrir sin romperlos. Hoy la inteligencia artificial lee la tinta dentro del carbón sin desenrollarlos, recuperando textos perdidos hace dos mil años.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
 ]
 
 
@@ -219,15 +322,24 @@ def _clean_speech(text: str) -> str:
 
 
 def _first_name(user: str, default: str = "amigo") -> str:
-    """Devuelve solo el primer nombre limpio y pronunciable (sin apellidos ni números largos)."""
-    cleaned = _safe_name(user, "")
-    if not cleaned:
+    """Devuelve solo el primer nombre limpio y pronunciable (quita @, sufijos -u5y, _, dígitos y CamelCase)."""
+    raw = str(user or "").strip().lstrip("@")
+    if not raw:
         return default
-    first = cleaned.split()[0]
-    first = re.sub(r"\d+$", "", first).strip()
-    if len(re.findall(r"[a-zA-ZáéíóúÁÉÍÓÚñÑ]", first)) < 2:
-        return default
-    return first[:18]
+    # Replace handle separators with spaces, then split CamelCase (e.g. DavidOrtiz -> David Ortiz)
+    spaced = re.sub(r"[_.\-]+", " ", raw)
+    spaced = re.sub(r"([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])", r"\1 \2", spaced)
+    spaced = re.sub(r"[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ ]", " ", spaced)
+    for tok in spaced.split():
+        # Strip trailing digits (carlos2026 -> carlos), skip mixed junk tokens like u5y or x12345
+        if re.search(r"[a-zA-ZáéíóúÁÉÍÓÚñÑ]\d+[a-zA-ZáéíóúÁÉÍÓÚñÑ]", tok):
+            continue
+        word = re.sub(r"\d+$", "", tok).strip()
+        if not re.match(r"^[a-zA-ZáéíóúÁÉÍÓÚñÑ]+$", word):
+            continue
+        if 2 <= len(word) <= 12:
+            return word
+    return default
 
 
 def _safe_name(user: str, default: str = "viajero") -> str:
@@ -261,7 +373,10 @@ class ArchitectBrain:
         self._chatted_users: set[str] = set()
         self._last_follow_idx = -1
         self._last_join_idx = -1
+        self._last_greet_reply_idx = -1
         self._last_domain_idx = -1
+        self._recent_replies: List[str] = []
+        self._subtopic_deck: List[str] = []
         self.daily_limit = int(daily_limit)
         self.daily_calls = 0
         self.daily_date = time.strftime("%Y-%m-%d")
@@ -298,6 +413,28 @@ class ArchitectBrain:
         if not self._memory:
             return ""
         return "Contexto reciente (no repitas ideas ni temas):\n" + "\n".join(self._memory[-4:]) + "\n"
+
+    def _record_reply(self, text: str) -> None:
+        snippet = _trim_word_boundary(text, 90)
+        if not snippet:
+            return
+        self._recent_replies.append(snippet)
+        self._recent_replies = self._recent_replies[-8:]
+
+    def _anti_repeat_block(self) -> str:
+        recent = self._recent_replies[-6:]
+        lines = [
+            "PROHIBIDO repetir datos ya dichos recientemente o clichés gastados como 'dos billones de galaxias', 'fosa de las Marianas', 'hormigón romano' o 'radiación de Hawking' salvo que el usuario lo pregunte explícitamente."
+        ]
+        if recent:
+            lines.append("NO repitas estos temas/respuestas recientes: " + " | ".join(recent))
+        return "\n".join(lines) + "\n"
+
+    def _next_subtopic_seed(self) -> str:
+        if not self._subtopic_deck:
+            self._subtopic_deck = list(OMNI_SUBTOPICS)
+            random.shuffle(self._subtopic_deck)
+        return self._subtopic_deck.pop()
 
     def _pick_domain(self, active_topic: str) -> str:
         if active_topic == OMNI_MODE_LABEL or "omnisciente" in (active_topic or "").lower():
@@ -375,6 +512,7 @@ class ArchitectBrain:
     def reply_to_chat(self, user: str, comment: str, active_topic: str) -> str:
         first_name = _first_name(user, "amigo")
         u_key = re.sub(r"\s+", " ", (user or "").lower()).strip() or first_name.lower()
+        clean_comment = str(comment or "").strip()
 
         # LRU-cap active user threads at 60 so RAM stays tiny
         now = time.time()
@@ -390,25 +528,42 @@ class ArchitectBrain:
         is_first = len(thread) == 0
         self._chatted_users.add(u_key)
 
+        # Pure greetings -> 0 Gemini tokens, natural welcome inviting a real question (NEVER random galaxy facts!)
+        if _PURE_GREETING_RE.match(clean_comment):
+            choices = [i for i in range(len(CHAT_GREETING_REPLIES)) if i != self._last_greet_reply_idx] or [0]
+            idx = random.choice(choices)
+            self._last_greet_reply_idx = idx
+            ans = CHAT_GREETING_REPLIES[idx].format(user=first_name)
+            self.remember(first_name, clean_comment)
+            self.remember("Arquitecto", ans)
+            self._record_reply(ans)
+            thread.append({"role": "user", "parts": [{"text": clean_comment[:220]}]})
+            thread.append({"role": "model", "parts": [{"text": ans}]})
+            self._user_threads[u_key] = thread[-12:]
+            return ans
+
         if is_first:
             turn_rule = (
                 f"\nHILO PRIVADO CON {first_name.upper()} (PRIMER MENSAJE).\n"
                 f"Tema del LIVE: {active_topic}.\n"
-                f"Puedes mencionar su nombre de pila ({first_name}) de forma natural UNA vez (sin decir 'Saludos' ni 'Bienvenido'). "
-                "Responde directo con hechos reales y concretos (máx 46 palabras)."
+                f"Inicia reconociendo brevemente al usuario y su pregunta (ej. 'Buena pregunta, {first_name}...' o '{first_name} pregunta sobre...') "
+                "para que toda la sala entienda que respondes al chat, y contesta DIRECTO lo que preguntó con un dato real y claro (máx 44 palabras). "
+                "Si el mensaje es muy corto o ambiguo (ej. 'sí', 'ok'), respóndelo breve y natural en 1 oración invitándolo a profundizar — NUNCA sueltes un dato aleatorio sin relación.\n"
+                + self._anti_repeat_block()
             )
         else:
             turn_rule = (
                 f"\nHILO PRIVADO ACTIVO CON {first_name.upper()} (YA HABLASTE ANTES CON ESTA PERSONA).\n"
-                f"PROHIBIDO saludarlo, darle la bienvenida o decir 'Saludos'/'Hola'. "
-                "NO mezcles temas de otros espectadores. Continúa EXACTAMENTE el hilo anterior que ves en el historial "
-                "respondiendo directo, inteligente y concreto (máx 46 palabras)."
+                f"PROHIBIDO saludar otra vez, darle la bienvenida o decir 'Saludos'/'Hola'. "
+                f"NO mezcles temas de otros espectadores. Conecta directo con el hilo anterior de {first_name} "
+                f"(ej. 'Siguiendo con eso, {first_name}...' o 'Exacto, {first_name}...') y responde claro y concreto (máx 44 palabras).\n"
+                + self._anti_repeat_block()
             )
 
         msgs = list(thread[-10:])
-        msgs.append({"role": "user", "parts": [{"text": str(comment).strip()}]})
+        msgs.append({"role": "user", "parts": [{"text": clean_comment}]})
 
-        self.remember(first_name, comment)
+        self.remember(first_name, clean_comment)
         raw = self._call_gemini(
             contents=msgs,
             temperature=0.68,
@@ -416,15 +571,16 @@ class ArchitectBrain:
         )
         ans = _clean_speech(raw) if raw else random.choice(FALLBACK_CHAT).format(user=first_name)
         self.remember("Arquitecto", ans)
+        self._record_reply(ans)
 
         # Save native user + model turns back to this viewer's isolated brain
-        thread.append({"role": "user", "parts": [{"text": str(comment).strip()[:220]}]})
+        thread.append({"role": "user", "parts": [{"text": clean_comment[:220]}]})
         thread.append({"role": "model", "parts": [{"text": ans}]})
         self._user_threads[u_key] = thread[-12:]
         return ans
 
     def reply_to_gift(self, user: str, gift_name: str, count: int, tier: str) -> str:
-        safe_user = _safe_name(user, "aliado")
+        safe_user = _first_name(user, "aliado")
         mult = f"{count}x " if count > 1 else ""
         if tier == "legendary":
             prompt = (
@@ -508,7 +664,7 @@ class ArchitectBrain:
         return ans
 
     def reply_to_follow(self, user: str) -> str:
-        safe_user = _safe_name(user, "iniciado")
+        safe_user = _first_name(user, "iniciado")
         choices = [i for i in range(len(FOLLOW_TEMPLATES)) if i != self._last_follow_idx]
         idx = random.choice(choices)
         self._last_follow_idx = idx
@@ -516,7 +672,7 @@ class ArchitectBrain:
 
     @staticmethod
     def _format_names(users: List[str]) -> str:
-        clean = [_safe_name(u, "") for u in users if u and u.strip()]
+        clean = [_first_name(u, "") for u in users if u and u.strip()]
         clean = [c for c in clean if c]
         if not clean:
             return "viajeros"
@@ -527,7 +683,7 @@ class ArchitectBrain:
         return ", ".join(clean[:-1]) + f" y {clean[-1]}"
 
     def reply_to_join_batch(self, users: List[str]) -> str:
-        clean = [_safe_name(u, "") for u in users if u and u.strip()]
+        clean = [_first_name(u, "") for u in users if u and u.strip()]
         clean = [c for c in clean if c]
         names_str = self._format_names(clean)
         pool = JOIN_SINGLE_TEMPLATES if len(clean) == 1 else JOIN_BATCH_TEMPLATES
@@ -568,7 +724,7 @@ class ArchitectBrain:
         words = c_low.split()
         matched = any((kw in words if len(kw) <= 2 else kw in c_low) for kw in kws)
         if matched:
-            safe_user = _safe_name(user, "estratega")
+            safe_user = _first_name(user, "estratega")
             return f"Exacto, {safe_user}. Has visto más allá del velo. Mente despierta en esta sala."
         return None
 
@@ -576,7 +732,8 @@ class ArchitectBrain:
         # Weighted ~67% captivating science facts / cosmic secrets / mysteries + ~33% interactive A/B trivias/dilemmas
         target_kind = kind or random.choice(["secret", "secret", "science_fact", "mystery", "trivia", "dilemma"])
         domain = self._pick_domain(active_topic)
-        avoid = (recent_headlines or [])[-12:]
+        seed = self._next_subtopic_seed()
+        avoid = (recent_headlines or [])[-16:]
         is_quiz = target_kind in ("trivia", "dilemma", "challenge")
         opt_rule = (
             '"options": ["A) Opción corta (máx 4 palabras)", "B) Opción corta (máx 4 palabras)"], '
@@ -584,9 +741,11 @@ class ArchitectBrain:
             '"options": [], '
         )
         prompt = (
-            f"Genera 1 intervención fascinante tipo '{target_kind}' para un LIVE interactivo de TikTok.\n"
-            f"Dominio obligatorio de esta intervención: {domain}.\n"
+            f"Genera 1 intervención fascinante tipo '{target_kind}' para un LIVE interactivo.\n"
+            f"Dominio: {domain}.\n"
+            f"Tema específico OBLIGATORIO para este turno: {seed}.\n"
             f"Titulares recientes a NO repetir jamás: {avoid}.\n"
+            f"{self._anti_repeat_block()}"
             f"{self._memory_block()}"
             "Devuelve SOLO JSON válido con esta estructura exacta:\n"
             '{"type": "' + target_kind + '", "headline": "TITULAR DE 2 A 4 PALABRAS", '
@@ -595,7 +754,7 @@ class ArchitectBrain:
             '"answer_keywords": ["a o palabra clave corta si es trivia"], '
             '"correct_answer": "revelación clara de 1 oración si hay respuesta correcta, o vacío"}'
         )
-        raw = self._call_gemini(prompt, json_mode=True, temperature=0.92)
+        raw = self._call_gemini(prompt, json_mode=True, temperature=0.88)
         if raw:
             try:
                 clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.I)
@@ -608,12 +767,14 @@ class ArchitectBrain:
                     data["correct_answer"] = _clean_speech(str(data.get("correct_answer") or ""))[:200]
                     data["type"] = target_kind
                     self.remember("Reto", data["headline"])
+                    self._record_reply(f"{data['headline']}: {data['speech']}")
                     return data
             except Exception as exc:
                 logger.debug("Parse JSON idle fallback: %s", exc)
         picks = [s for s in FALLBACK_IDLE if s["headline"] not in avoid] or FALLBACK_IDLE
         picked = dict(random.choice(picks))
         self.remember("Reto", picked["headline"])
+        self._record_reply(f"{picked['headline']}: {picked['speech']}")
         return picked
 
 

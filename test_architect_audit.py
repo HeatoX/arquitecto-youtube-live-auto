@@ -1,0 +1,185 @@
+"""Suite de Auditoría Completa (11 tests locales) — El Arquitecto v2.1."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import py_compile
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+RESULTS: list[tuple[int, str, bool, str]] = []
+
+
+def record(num: int, name: str, ok: bool, detail: str = "") -> None:
+    RESULTS.append((num, name, ok, detail))
+    status = "PASS" if ok else "FAIL"
+    print(f"[{status}] Test {num:02d} — {name}: {detail}", flush=True)
+
+
+def test_01_compile() -> None:
+    files = ["architect_brain.py", "visual_director.py", "youtube_live.py", "server.py", "cloud_live_runner.py"]
+    for f in files:
+        py_compile.compile(str(ROOT / f), doraise=True)
+    record(1, "py_compile all modules", True, f"{len(files)} archivos compilados OK")
+
+
+def test_02_first_name() -> None:
+    from architect_brain import _first_name
+    cases = [
+        ("@DavidOrtiz-u5y", "David"),
+        ("@Maria_Lopez99", "Maria"),
+        ("@carlos2026", "carlos"),
+        ("@x12345", "amigo"),
+        ("Ramon Chauran", "Ramon"),
+        ("@Sofía.Gomez", "Sofía"),
+        ("edwin_ortega_777", "edwin"),
+        ("@JuanPerezXYZ", "Juan"),
+        ("@u5y99z", "amigo"),
+        ("   ", "amigo"),
+    ]
+    bad = []
+    for raw, expected in cases:
+        got = _first_name(raw, "amigo")
+        if got != expected:
+            bad.append(f"{raw!r}->{got!r} (esperado {expected!r})")
+    record(2, "_first_name parser (10 handles)", not bad, "10/10 exactos" if not bad else "; ".join(bad))
+
+
+def test_03_pure_greetings() -> None:
+    from architect_brain import ArchitectBrain
+    b = ArchitectBrain()
+    before = b.daily_calls
+    outs = []
+    for u, msg in [("@DavidOrtiz-u5y", "ola"), ("@Maria_Lopez99", "hola"), ("Carlos", "buenas noches"), ("Ana", "hey")]:
+        ans = b.reply_to_chat(u, msg, "Modo Omnisciente")
+        outs.append((u, ans))
+    used = b.daily_calls - before
+    bad_gal = any("dos billones de galaxias" in a.lower() for _, a in outs)
+    threads_ok = all(len(b._user_threads.get(u.lower().strip(), [])) == 2 for u, _ in outs)
+    name_ok = ("David" in outs[0][1]) and ("DavidOrtiz" not in outs[0][1]) and ("u5y" not in outs[0][1])
+    ok = (used == 0) and (not bad_gal) and threads_ok and name_ok
+    record(3, "Pure greetings (0 tokens, no galaxy facts)", ok, f"tokens={used}, threads_ok={threads_ok}, sample={outs[0][1]!r}")
+
+
+def test_04_multiturn_followup() -> None:
+    from architect_brain import ArchitectBrain
+    b = ArchitectBrain()
+    r1 = b.reply_to_chat("@DavidOrtiz-u5y", "ola", "Modo Omnisciente")
+    r2 = b.reply_to_chat("@DavidOrtiz-u5y", "¿qué pasa dentro de un agujero negro?", "Modo Omnisciente")
+    r3 = b.reply_to_chat("@DavidOrtiz-u5y", "¿y cómo afecta eso al tiempo?", "Modo Omnisciente")
+    no_regreet = not r3.lower().startswith(("hola", "saludos", "bienvenido", "buenas"))
+    on_topic = any(k in r3.lower() for k in ("tiempo", "gravedad", "lento", "relativ", "horizonte", "reloj", "espacio"))
+    clean_name = ("u5y" not in r2.lower()) and ("davidortiz" not in r2.lower())
+    ok = no_regreet and on_topic and clean_name
+    record(4, "Multi-turn follow-up after greeting", ok, f"r2={r2[:70]!r} | r3={r3[:70]!r}")
+
+
+def test_05_isolated_threads() -> None:
+    from architect_brain import ArchitectBrain
+    b = ArchitectBrain()
+    d1 = b.reply_to_chat("David", "explícame qué es un agujero negro en pocas palabras", "Modo Omnisciente")
+    a1 = b.reply_to_chat("Ana", "¿quién construyó las pirámides de Egipto?", "Modo Omnisciente")
+    d2 = b.reply_to_chat("David", "¿y una estrella puede convertirse en uno?", "Modo Omnisciente")
+    a2 = b.reply_to_chat("Ana", "¿cuánto tardaron en terminarlas?", "Modo Omnisciente")
+    d_ok = any(k in d2.lower() for k in ("estrella", "agujero", "masiv", "colaps", "supernova", "sol", "gravedad"))
+    a_ok = any(k in a2.lower() for k in ("año", "décad", "decad", "siglo", "pirámide", "piramide", "giza", "keops", "trabaj", "veinte", "20"))
+    no_bleed = ("pirámide" not in d2.lower() and "egipto" not in d2.lower()) and ("agujero negro" not in a2.lower())
+    ok = d_ok and a_ok and no_bleed
+    record(5, "Isolated 2-user interleaved threads", ok, f"d2={d2[:65]!r} | a2={a2[:65]!r}")
+
+
+def test_06_anti_repeat_idle_deck() -> None:
+    from architect_brain import ArchitectBrain
+    b = ArchitectBrain()
+    heads = []
+    speeches = []
+    for _ in range(6):
+        seg = b.generate_idle_segment("Modo Omnisciente", "", heads)
+        heads.append(seg["headline"])
+        speeches.append(seg["speech"])
+    unique = len(set(heads))
+    has_cliche = any("dos billones de galaxias" in s.lower() for s in speeches)
+    ok = (unique == 6) and (not has_cliche)
+    record(6, "Anti-repeat idle deck (6 consecutive)", ok, f"unique={unique}/6, heads={heads}, cliche={has_cliche}")
+
+
+def test_07_server_rhythm_and_hold() -> None:
+    import server
+    ok_consts = (server.IDLE_STORY_SEC == 5.5) and (server.CHAT_CONVERSATION_HOLD_SEC == 14.0)
+    src = (ROOT / "server.py").read_text(encoding="utf-8")
+    has_hold_update = "_last_chat_activity = time.time()" in src
+    has_preempt = "Reto en espera pospuesto" in src and "Reto recién generado descartado" in src
+    ok = ok_consts and has_hold_update and has_preempt
+    record(7, "Server rhythm, chat hold & preemption", ok, f"IDLE={server.IDLE_STORY_SEC} HOLD={server.CHAT_CONVERSATION_HOLD_SEC} hold_upd={has_hold_update} preempt={has_preempt}")
+
+
+def test_08_visual_director() -> None:
+    from visual_director import fetch_topic_visual
+    v1 = fetch_topic_visual("agujero negro en el cosmos", "AGUJERO NEGRO")
+    v2 = fetch_topic_visual("pirámides de Egipto antiguas", "EGIPTO ANTIGUO")
+    ok = bool(v1 and v1.get("url") and v2 and v2.get("url"))
+    record(8, "Visual Director live Pexels/Pixabay", ok, f"v1={v1['kind'] if v1 else None}/{v1['label'] if v1 else None} | v2={v2['kind'] if v2 else None}/{v2['label'] if v2 else None}")
+
+
+def test_09_thanos_voice() -> None:
+    from architect_brain import synthesize_architect_voice
+    with tempfile.TemporaryDirectory() as td:
+        out = Path(td) / "test_thanos.mp3"
+        _, dur = asyncio.run(synthesize_architect_voice("Hola David. Te escucho en directo desde el archivo cósmico.", out))
+        size = out.stat().st_size if out.is_file() else 0
+        ok = (size > 10_000) and (dur > 2.0)
+        record(9, "Thanos baritone voice synthesis", ok, f"size={size}B dur={dur}s")
+
+
+def test_10_youtube_oauth_strict() -> None:
+    import youtube_live
+    yt = youtube_live._load_yt_service()
+    res = yt.liveBroadcasts().list(part="id,snippet,status", broadcastStatus="active").execute()
+    vid = youtube_live.resolve_live_video_id("@MONOPOLIOCERO")
+    ok = isinstance(res.get("items", []), list) and (vid is None)
+    record(10, "YouTube OAuth active + strict offline check", ok, f"active_count={len(res.get('items', []))} offline_vid={vid!r}")
+
+
+def test_11_xss_and_notranslate() -> None:
+    stage = (ROOT / "web" / "stage.html").read_text(encoding="utf-8")
+    control = (ROOT / "web" / "control.html").read_text(encoding="utf-8")
+    xss_ok = (".innerHTML" not in stage) and (".innerHTML" not in control)
+    nt_ok = ('content="notranslate"' in stage) and ('translate="no"' in stage)
+    rh_ok = "reply-highlight" in stage and "RESPONDIENDO A" in stage
+    ok = xss_ok and nt_ok and rh_ok
+    record(11, "XSS zero-innerHTML + notranslate + reply badge", ok, f"xss={xss_ok} notranslate={nt_ok} reply_badge={rh_ok}")
+
+
+def main() -> int:
+    tests = [
+        test_01_compile,
+        test_02_first_name,
+        test_03_pure_greetings,
+        test_04_multiturn_followup,
+        test_05_isolated_threads,
+        test_06_anti_repeat_idle_deck,
+        test_07_server_rhythm_and_hold,
+        test_08_visual_director,
+        test_09_thanos_voice,
+        test_10_youtube_oauth_strict,
+        test_11_xss_and_notranslate,
+    ]
+    for fn in tests:
+        try:
+            fn()
+        except Exception as exc:
+            record(tests.index(fn) + 1, fn.__name__, False, f"EXC: {exc}")
+    passed = sum(1 for _, _, ok, _ in RESULTS if ok)
+    print(f"\nSUMMARY: {passed}/{len(RESULTS)} PASSED")
+    return 0 if passed == len(RESULTS) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

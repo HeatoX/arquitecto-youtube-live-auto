@@ -329,23 +329,22 @@ def main() -> int:
         ffmpeg_proc = subprocess.Popen(ff_cmd, env=env)
 
         # 6. Opening speech & YouTube chat connection
-        safe_post(
-            "/api/director/say",
-            {
-                "text": (
-                    "El Archivo Cósmico acaba de abrirse en directo. "
-                    "Soy El Arquitecto. Escribe en el chat cualquier pregunta sobre el universo, "
-                    "la ciencia, la historia oculta o la mente humana y te responderé en vivo."
-                ),
-                "mood": "normal",
-            },
-        )
+        opening_payload = {
+            "text": (
+                "El Archivo Cósmico acaba de abrirse en directo. "
+                "Soy El Arquitecto. Escribe en el chat cualquier pregunta sobre el universo, "
+                "la ciencia, la historia oculta o la mente humana y te responderé en vivo."
+            ),
+            "mood": "normal",
+        }
         if not args.dry_run:
-            log("Esperando 12s a que YouTube active el broadcast antes de conectar chat...")
-            time.sleep(12.0)
+            log("Esperando 8s a que YouTube ingiera el stream antes de apertura y chat...")
+            time.sleep(8.0)
+            safe_post("/api/director/say", opening_payload)
             safe_post("/api/youtube/connect", {"target": args.target})
-            log(f"Solicitud de conexión enviada al chat de YouTube: {args.target}")
+            log(f"Apertura y conexión de chat enviadas a YouTube: {args.target}")
         else:
+            safe_post("/api/director/say", opening_payload)
             log("DRY-RUN: verificando grabación de 25s con voz y música...")
             rc = ffmpeg_proc.wait(timeout=90)
             ffmpeg_proc = None
