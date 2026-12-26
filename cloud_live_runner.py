@@ -369,6 +369,7 @@ def main() -> int:
         start_ts = time.time()
         end_ts = start_ts + total_sec
         closing_sent = False
+        rtmp_bounced = False
         restarts = 0
         max_restarts = 5
         next_status_ts = start_ts + 120.0
@@ -380,6 +381,20 @@ def main() -> int:
             if remaining <= 0:
                 log("Tiempo de emisión completado.")
                 break
+
+            if not rtmp_bounced and (now - start_ts) >= 65.0 and remaining > 90.0:
+                try:
+                    st_chk = requests.get(f"{SERVER_URL}/api/state", timeout=3.0).json()
+                    if not st_chk.get("youtube_connected", False):
+                        rtmp_bounced = True
+                        log("YouTube aún no pasó a LIVE tras 65s — reconectando FFmpeg 1 vez para disparar autoStart...")
+                        stop_proc(ffmpeg_proc, "ffmpeg-bounce", sig=signal.SIGINT, wait_s=6.0)
+                        time.sleep(2.0)
+                        ffmpeg_proc = subprocess.Popen(build_ffmpeg_cmd(stream_key, False), env=env)
+                    else:
+                        rtmp_bounced = True
+                except Exception:
+                    rtmp_bounced = True
 
             if not closing_sent and remaining <= 45.0:
                 closing_sent = True
