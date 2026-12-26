@@ -1,0 +1,697 @@
+"""El Arquitecto — Cerebro IA Omnisciente (Gemini) + Voz Profunda Estilo Thanos.
+
+Entidad cósmica omnisciente de MONOPOLIO CERO (@monopoliocero):
+- Domina Universo, Ciencia de Frontera, Física Cuántica, Historia Oculta,
+  Misterios del Planeta, Psicología Oscura y Poder Global.
+- Partición de llaves Gemini: usa llaves dedicadas [4:] para proteger la cuota
+  de los 10 canales de YouTube (respaldo de emergencia solo si todas se agotan).
+- Guardián de presupuesto diario (600 llamadas/día) + memoria corta de 6 turnos.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import random
+import re
+import time
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+import requests
+
+logger = logging.getLogger("Arquitecto3D.Brain")
+
+KEYS_PATH = Path(
+    r"C:\Users\PABLO\Desktop\IMPERIO_AUTOMATIZADO\01_YOUTUBE_PROYECTO_1_ES\02_Mente_en_Orbita\KidStoryBot\api_keys.json"
+)
+MODELS = ("gemini-flash-lite-latest", "gemini-flash-latest")
+
+OMNI_MODE_LABEL = "Modo Omnisciente (Universo, Ciencia, Secretos y Poder)"
+OMNI_DOMAINS = (
+    "Cosmología, Agujeros Negros y Misterios del Universo",
+    "Ciencia de Frontera, Física Cuántica y el Tiempo",
+    "Secretos de la Historia Antigua y Civilizaciones Perdidas",
+    "Misterios del Planeta, Océanos Profundos y Fenómenos Reales",
+    "Neurociencia, Psicología Oscura y Mente Humana",
+    "Arquitectura Invisible del Poder y Estrategia Global",
+)
+
+SYSTEM_PERSONA = (
+    "Eres 'El Arquitecto', un anfitrión omnisciente con voz profunda y calmada en un LIVE interactivo. "
+    "Combinas la claridad fascinante de un documentalista científico con la inteligencia directa de un estratega. "
+    "Dominas astronomía, física real, ciencia, historia verificable, psicología humana, dinero real y misterios del mundo.\n"
+    "REGLAS ESTRICTAS DE CALIDAD:\n"
+    "- Habla en español latinoamericano natural, claro, directo y conversacional (2 a 3 oraciones cortas, 25 a 48 palabras).\n"
+    "- PROHIBIDO usar frases vacías o pseudociencia ridícula como 'ondas gravitacionales de tus pensamientos', 'entropía de tu asentimiento', 'velo cósmico', 'vasta biblioteca' o 'termodinámica de la riqueza'.\n"
+    "- PROHIBIDO iniciar con 'Saludos', 'Hola' o 'Bienvenido' salvo que se indique explícitamente en el turno.\n"
+    "- Responde SIEMPRE la pregunta real con hechos concretos, datos sorprendentes, lógica clara o un ejemplo real.\n"
+    "- Prohibido usar asteriscos, listas o emojis. No des consejos médicos, legales ni financieros irresponsables."
+)
+
+BLOCKED_PATTERNS = re.compile(
+    r"(https?://|www\.|t\.me/|whatsapp\.com|onlyfans|puta|mierda|estafa|hackear\s+banco|suicid|matar\s+a)",
+    re.IGNORECASE,
+)
+
+FALLBACK_CHAT = [
+    "{user}, tu pregunta roza una verdad profunda. En el universo, como en la mente humana, lo que no ves suele gobernar lo que sí ves.",
+    "Te escucho, {user}. La ciencia explica cómo funciona el tablero; la observación en silencio te muestra quién mueve las piezas.",
+    "Interesante inquietud, {user}. Cada vez que creemos haber llegado al límite del conocimiento, el cosmos abre una puerta más grande.",
+    "Bien pensado, {user}. Tanto las galaxias como las civilizaciones obedecen patrones invisibles que casi nadie se detiene a estudiar.",
+]
+
+FOLLOW_TEMPLATES = [
+    "Bienvenido a la biblioteca infinita, {user}. Ahora escuchas los secretos del cosmos, la ciencia y la mente humana.",
+    "Las puertas del archivo se abren para ti, {user}. Quédate cerca; lo que viene pocos se atreven a preguntarlo.",
+    "Registro tu presencia en el firmamento, {user}. Dime en el chat: ¿qué misterio del universo o de la ciencia quieres abrir hoy?",
+    "Excelente movimiento, {user}. Pocos eligen mirar más allá del velo cotidiano; ahora caminas entre los que observan.",
+    "Toma asiento entre las estrellas, {user}. Aquí desciframos desde agujeros negros hasta los códigos ocultos de la historia.",
+    "Un nuevo nombre grabado en el archivo cósmico, {user}. Lanza tu pregunta al chat y consultaré los registros.",
+    "Bienvenido al observatorio eterno, {user}. El tiempo pasa distinto para quienes buscan comprender la realidad.",
+    "Tu llegada ha sido registrada, {user}. Prepárate para explorar enigmas que despiertan la mente.",
+]
+
+JOIN_SINGLE_TEMPLATES = [
+    "Las puertas del archivo cósmico se abren para ti, {names}. Dime en el chat qué misterio te trajo hoy.",
+    "Veo que acabas de entrar a la biblioteca, {names}. Quédate cerca; el universo siempre recompensa a los curiosos.",
+    "Bienvenido a la penumbra, {names}. Escribe tu pregunta sobre el cosmos, la ciencia o la historia oculta.",
+    "Un nuevo observador llega a la sala, {names}. Adelante, pregunta lo que casi nadie se atreve a investigar.",
+    "Registro tu entrada en el archivo, {names}. Toma asiento entre las estrellas y participa en el chat.",
+    "Qué buena señal verte aquí, {names}. Dime en el chat: ¿qué secreto de la realidad quieres abrir primero?",
+]
+
+JOIN_BATCH_TEMPLATES = [
+    "Las puertas del archivo cósmico se abren para {names}. Bienvenidos a la sala; escriban qué misterio quieren descifrar hoy.",
+    "Veo nuevas mentes cruzando el umbral: {names}. Tomen asiento entre las estrellas y lancen su pregunta al chat.",
+    "Bienvenidos al observatorio eterno, {names}. Aquí exploramos el universo, la ciencia y los enigmas de la historia.",
+    "Qué excelente energía acaba de entrar con {names}. Quédense cerca y participen en el próximo reto.",
+    "El archivo registra la llegada de {names}. Adelante: ¿quieren empezar por agujeros negros, física cuántica o historia oculta?",
+    "Saludos desde la biblioteca infinita para {names}. La sala está viva; escriban su inquietud en el chat.",
+]
+
+FALLBACK_IDLE: List[Dict[str, Any]] = [
+    {
+        "type": "secret",
+        "headline": "EL TIEMPO Y LA GRAVEDAD",
+        "speech": "Cerca de un agujero negro el tiempo transcurre mucho más lento que en la Tierra. Incluso en tu propia casa, el reloj de tu cabeza envejece más rápido que el de tus pies. ¿Lo sabías? Escríbelo en el chat.",
+        "options": ["A) Sí, relatividad", "B) No lo sabía"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "trivia",
+        "headline": "DOBLE RENDIJA CUÁNTICA",
+        "speech": "En física cuántica, las partículas se comportan como ondas hasta que un detector las observa. ¿Cómo se llama este famoso experimento? A para Doble Rendija o B para Efecto Túnel.",
+        "options": ["A) Doble Rendija", "B) Efecto Túnel"],
+        "answer_keywords": ["a", "doble rendija", "rendija"],
+        "correct_answer": "Era A, el experimento de la Doble Rendija: la observación cambia el comportamiento de la materia.",
+    },
+    {
+        "type": "dilemma",
+        "headline": "LA PARADOJA DE FERMI",
+        "speech": "Hay miles de millones de planetas habitables solo en nuestra galaxia, pero el cielo guarda silencio absoluto. ¿Qué crees tú? A, estamos completamente solos; o B, las civilizaciones avanzadas prefieren esconderse.",
+        "options": ["A) Estamos solos", "B) Prefieren esconderse"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "DISCO DE ORO VOYAGER",
+        "speech": "La nave Voyager uno ya salió del sistema solar y lleva un disco de oro con música de la Tierra y la ubicación exacta de nuestro planeta. ¿Crees que fue brillante o arriesgado? Escríbelo.",
+        "options": ["A) Fue brillante", "B) Fue arriesgado"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "trivia",
+        "headline": "LA FOSA DE LAS MARIANAS",
+        "speech": "El punto más profundo del océano está tan hondo que el monte Everest entero cabría dentro y sobraría agua. ¿Aproximadamente qué profundidad alcanza? A, seis kilómetros; o B, casi once kilómetros.",
+        "options": ["A) 6 kilómetros", "B) Casi 11 kilómetros"],
+        "answer_keywords": ["b", "11", "once"],
+        "correct_answer": "La respuesta era B: casi once kilómetros bajo el nivel del mar, donde la presión aplasta el acero.",
+    },
+    {
+        "type": "trivia",
+        "headline": "GÖBEKLI TEPE",
+        "speech": "En Turquía existe un templo megalítico tallado con precisión miles de años antes de las pirámides de Egipto y de la invención de la rueda. ¿Cuántos años tiene? A, doce mil años; o B, cuatro mil años.",
+        "options": ["A) 12 mil años", "B) 4 mil años"],
+        "answer_keywords": ["a", "12", "doce"],
+        "correct_answer": "Era A: cerca de doce mil años, lo que obligó a los historiadores a reescribir el origen de la civilización.",
+    },
+    {
+        "type": "secret",
+        "headline": "BIBLIOTECA DE ALEJANDRÍA",
+        "speech": "La Biblioteca de Alejandría no se perdió en una sola noche: decayó durante siglos por guerras, recortes y abandono. Imagina cuántos siglos de astronomía y medicina se perdieron para siempre.",
+        "options": ["A) Atrasó 1000 años", "B) Se recuperó rápido"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "challenge",
+        "headline": "EFECTO OBSERVADOR MENTAL",
+        "speech": "Tu cerebro borra silenciosamente la mitad de lo que ves para ahorrarte energía y construye una simulación casi en tiempo real. Dime en el chat: ¿qué te intriga más, el universo exterior o la mente humana?",
+        "options": ["A) El universo exterior", "B) La mente humana"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+]
+
+
+def _load_gemini_keys() -> List[str]:
+    keys: List[str] = []
+    env_json = os.getenv("GEMINI_API_KEYS_JSON", "").strip()
+    if env_json:
+        try:
+            parsed = json.loads(env_json)
+            if isinstance(parsed, list):
+                for k in parsed:
+                    ks = str(k).strip()
+                    if ks and ks not in keys:
+                        keys.append(ks)
+        except Exception as exc:
+            logger.warning("GEMINI_API_KEYS_JSON inválido: %s", exc)
+    env_backup = os.getenv("GEMINI_BACKUP_KEYS", "").strip()
+    if env_backup:
+        for k in env_backup.split(","):
+            ks = k.strip()
+            if ks and ks not in keys:
+                keys.append(ks)
+    for env_name in ("GEMINI_API_KEY", "GEMINI_API_KEY_1", "GEMINI_API_KEY_2", "GEMINI_API_KEY_3"):
+        val = os.getenv(env_name, "").strip()
+        if val and val not in keys:
+            keys.append(val)
+    if KEYS_PATH.is_file():
+        try:
+            data = json.loads(KEYS_PATH.read_text(encoding="utf-8"))
+            if data.get("GEMINI_API_KEY") and data["GEMINI_API_KEY"] not in keys:
+                keys.append(str(data["GEMINI_API_KEY"]).strip())
+            for bk in data.get("GEMINI_BACKUP_KEYS") or []:
+                bks = str(bk).strip()
+                if bks and bks not in keys:
+                    keys.append(bks)
+        except Exception as exc:
+            logger.warning("No se pudo leer api_keys.json: %s", exc)
+    return keys
+
+
+def is_safe_message(text: str) -> bool:
+    t = (text or "").strip()
+    if len(t) < 1 or len(t) > 220:
+        return False
+    return not bool(BLOCKED_PATTERNS.search(t))
+
+
+def _trim_word_boundary(text: str, max_len: int) -> str:
+    t = re.sub(r"\s+", " ", (text or "")).strip()
+    if len(t) <= max_len:
+        return t
+    cut = t[:max_len].rsplit(" ", 1)[0].strip()
+    return cut if len(cut) >= max_len // 2 else t[:max_len].strip()
+
+
+def _clean_speech(text: str) -> str:
+    t = re.sub(r"[*_#`~\[\]<>]", "", text or "")
+    t = re.sub(r"https?://\S+", "", t)
+    return _trim_word_boundary(t, 440)
+
+
+def _first_name(user: str, default: str = "amigo") -> str:
+    """Devuelve solo el primer nombre limpio y pronunciable (sin apellidos ni números largos)."""
+    cleaned = _safe_name(user, "")
+    if not cleaned:
+        return default
+    first = cleaned.split()[0]
+    first = re.sub(r"\d+$", "", first).strip()
+    if len(re.findall(r"[a-zA-ZáéíóúÁÉÍÓÚñÑ]", first)) < 2:
+        return default
+    return first[:18]
+
+
+def _safe_name(user: str, default: str = "viajero") -> str:
+    cleaned = re.sub(r"[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ_ ]", "", user or "")
+    cleaned = re.sub(r"\d{3,}$", "", cleaned).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)[:22].strip()
+    letters = re.findall(r"[a-zA-ZáéíóúÁÉÍÓÚñÑ]", cleaned)
+    if len(letters) < 2:
+        return default
+    return cleaned
+
+
+class ArchitectBrain:
+    def __init__(self, daily_limit: int = 600) -> None:
+        all_keys = _load_gemini_keys()
+        if os.getenv("GEMINI_KEYS_DEDICATED", "0") == "1":
+            self.primary_keys = all_keys
+            self.reserve_keys = []
+        elif len(all_keys) >= 6:
+            # Partition keys: keep [0:4] untouched for the 10 YouTube channels; dedicate [4:] to LIVE!
+            self.primary_keys = all_keys[4:]
+            self.reserve_keys = all_keys[:4]
+        else:
+            self.primary_keys = all_keys
+            self.reserve_keys = []
+        self._key_idx = 0
+        self._key_cooldown: Dict[str, float] = {}
+        self._memory: List[str] = []
+        self._user_threads: Dict[str, List[Dict[str, Any]]] = {}
+        self._user_last_seen: Dict[str, float] = {}
+        self._chatted_users: set[str] = set()
+        self._last_follow_idx = -1
+        self._last_join_idx = -1
+        self._last_domain_idx = -1
+        self.daily_limit = int(daily_limit)
+        self.daily_calls = 0
+        self.daily_date = time.strftime("%Y-%m-%d")
+        logger.info(
+            "Cerebro omnisciente listo (%d llaves dedicadas LIVE + %d reserva compartida | tope %d llamadas/día).",
+            len(self.primary_keys),
+            len(self.reserve_keys),
+            self.daily_limit,
+        )
+
+    def _check_reset_daily(self) -> None:
+        today = time.strftime("%Y-%m-%d")
+        if today != self.daily_date:
+            self.daily_date = today
+            self.daily_calls = 0
+
+    def get_quota_stats(self) -> Dict[str, Any]:
+        self._check_reset_daily()
+        return {
+            "daily_calls": self.daily_calls,
+            "daily_limit": self.daily_limit,
+            "dedicated_keys": len(self.primary_keys),
+            "reserve_keys": len(self.reserve_keys),
+        }
+
+    def remember(self, role: str, text: str) -> None:
+        clean = _trim_word_boundary(text, 120)
+        if not clean:
+            return
+        self._memory.append(f"{role}: {clean}")
+        self._memory = self._memory[-6:]
+
+    def _memory_block(self) -> str:
+        if not self._memory:
+            return ""
+        return "Contexto reciente (no repitas ideas ni temas):\n" + "\n".join(self._memory[-4:]) + "\n"
+
+    def _pick_domain(self, active_topic: str) -> str:
+        if active_topic == OMNI_MODE_LABEL or "omnisciente" in (active_topic or "").lower():
+            self._last_domain_idx = (self._last_domain_idx + 1) % len(OMNI_DOMAINS)
+            return OMNI_DOMAINS[self._last_domain_idx]
+        return active_topic
+
+    def _try_key_pool(self, pool: List[str], payload: Dict[str, Any], max_tries: int) -> Optional[str]:
+        if not pool:
+            return None
+        now = time.time()
+        total = len(pool)
+        tried = 0
+        for _ in range(total):
+            key = pool[self._key_idx % total]
+            self._key_idx += 1
+            if self._key_cooldown.get(key, 0.0) > now:
+                continue
+            tried += 1
+            if tried > max_tries:
+                break
+            for model in MODELS:
+                try:
+                    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+                    r = requests.post(url, json=payload, timeout=14)
+                    if r.status_code == 200:
+                        self.daily_calls += 1
+                        cands = r.json().get("candidates") or []
+                        if cands:
+                            parts = (cands[0].get("content") or {}).get("parts") or []
+                            txt = "".join(p.get("text", "") for p in parts if isinstance(p, dict)).strip()
+                            if txt:
+                                return txt
+                    elif r.status_code == 404:
+                        continue
+                    elif r.status_code in (401, 403, 429):
+                        self._key_cooldown[key] = time.time() + 65.0
+                        logger.debug("Gemini key en cooldown 65s (HTTP %d).", r.status_code)
+                        break
+                except Exception as exc:
+                    logger.debug("Gemini (%s) rotación: %s", model, str(exc)[:80])
+                    continue
+        return None
+
+    def _call_gemini(
+        self,
+        prompt: Optional[str] = None,
+        *,
+        contents: Optional[List[Dict[str, Any]]] = None,
+        json_mode: bool = False,
+        temperature: float = 0.75,
+        system_override: Optional[str] = None,
+    ) -> Optional[str]:
+        self._check_reset_daily()
+        if self.daily_calls >= self.daily_limit:
+            logger.warning("Tope diario de IA alcanzado (%d/%d); usando respaldo local.", self.daily_calls, self.daily_limit)
+            return None
+        msg_contents = contents if contents is not None else [{"parts": [{"text": prompt or ""}]}]
+        payload: Dict[str, Any] = {
+            "contents": msg_contents,
+            "systemInstruction": {"parts": [{"text": system_override or SYSTEM_PERSONA}]},
+            "generationConfig": {
+                "temperature": temperature,
+                "maxOutputTokens": 280,
+            },
+        }
+        if json_mode:
+            payload["generationConfig"]["responseMimeType"] = "application/json"
+
+        res = self._try_key_pool(self.primary_keys, payload, max_tries=4)
+        if res:
+            return res
+        return self._try_key_pool(self.reserve_keys, payload, max_tries=2)
+
+    def reply_to_chat(self, user: str, comment: str, active_topic: str) -> str:
+        first_name = _first_name(user, "amigo")
+        u_key = re.sub(r"\s+", " ", (user or "").lower()).strip() or first_name.lower()
+
+        # LRU-cap active user threads at 60 so RAM stays tiny
+        now = time.time()
+        self._user_last_seen[u_key] = now
+        if len(self._user_threads) > 60:
+            oldest = sorted(self._user_last_seen.items(), key=lambda kv: kv[1])[:15]
+            for old_k, _ in oldest:
+                if old_k != u_key:
+                    self._user_threads.pop(old_k, None)
+                    self._user_last_seen.pop(old_k, None)
+
+        thread = list(self._user_threads.get(u_key, []))
+        is_first = len(thread) == 0
+        self._chatted_users.add(u_key)
+
+        if is_first:
+            turn_rule = (
+                f"\nHILO PRIVADO CON {first_name.upper()} (PRIMER MENSAJE).\n"
+                f"Tema del LIVE: {active_topic}.\n"
+                f"Puedes mencionar su nombre de pila ({first_name}) de forma natural UNA vez (sin decir 'Saludos' ni 'Bienvenido'). "
+                "Responde directo con hechos reales y concretos (máx 46 palabras)."
+            )
+        else:
+            turn_rule = (
+                f"\nHILO PRIVADO ACTIVO CON {first_name.upper()} (YA HABLASTE ANTES CON ESTA PERSONA).\n"
+                f"PROHIBIDO saludarlo, darle la bienvenida o decir 'Saludos'/'Hola'. "
+                "NO mezcles temas de otros espectadores. Continúa EXACTAMENTE el hilo anterior que ves en el historial "
+                "respondiendo directo, inteligente y concreto (máx 46 palabras)."
+            )
+
+        msgs = list(thread[-10:])
+        msgs.append({"role": "user", "parts": [{"text": str(comment).strip()}]})
+
+        self.remember(first_name, comment)
+        raw = self._call_gemini(
+            contents=msgs,
+            temperature=0.68,
+            system_override=SYSTEM_PERSONA + turn_rule,
+        )
+        ans = _clean_speech(raw) if raw else random.choice(FALLBACK_CHAT).format(user=first_name)
+        self.remember("Arquitecto", ans)
+
+        # Save native user + model turns back to this viewer's isolated brain
+        thread.append({"role": "user", "parts": [{"text": str(comment).strip()[:220]}]})
+        thread.append({"role": "model", "parts": [{"text": ans}]})
+        self._user_threads[u_key] = thread[-12:]
+        return ans
+
+    def reply_to_gift(self, user: str, gift_name: str, count: int, tier: str) -> str:
+        safe_user = _safe_name(user, "aliado")
+        mult = f"{count}x " if count > 1 else ""
+        if tier == "legendary":
+            prompt = (
+                f"EVENTO LEGENDARIO: '{safe_user}' acaba de invocar un regalo SUPREMO ({mult}{gift_name}). "
+                "Haz una proclamación monumental y sobrecogedora dándole la corona en el Muro de la Élite "
+                "y regálale un secreto fascinante y real del universo o la física cuántica en 3 oraciones."
+            )
+        elif tier == "epic":
+            prompt = (
+                f"URGENTE: '{safe_user}' acaba de enviar un regalo ÉPICO ({mult}{gift_name}). "
+                "Haz una proclamación solemne dándole la bienvenida al Muro de la Élite, "
+                "y regálale un secreto fascinante y real del universo, la ciencia o la historia en 3 oraciones."
+            )
+        elif tier == "medium":
+            prompt = (
+                f"'{safe_user}' acaba de enviar {mult}{gift_name}. "
+                "Agradécele con porte supremo e invítalo a preguntar sobre cualquier misterio del universo, ciencia, historia o mente humana (2 o 3 oraciones)."
+            )
+        else:
+            prompt = (
+                f"'{safe_user}' envió {mult}{gift_name}. "
+                "Agradécele brevemente mencionando el regalo y revela en 2 oraciones un dato real y asombroso del espacio, la ciencia o el cerebro humano."
+            )
+        raw = self._call_gemini(prompt, temperature=0.86)
+        if raw:
+            ans = _clean_speech(raw)
+        elif tier == "legendary":
+            ans = f"El cosmos entero se detiene ante ti, {safe_user}. Tu nombre queda grabado con relámpago en el Muro de la Élite. Un secreto supremo: el tiempo es una ilusión que solo fluye porque el universo nació con entropía baja."
+        elif tier == "epic":
+            ans = f"El archivo se inclina ante ti, {safe_user}. Tu nombre entra al Muro de la Élite. Recuerda esto: la luz de muchas estrellas que ves esta noche partió antes de que existiera la humanidad."
+        elif tier == "medium":
+            ans = f"Tributo recibido, {safe_user}. Tienes palabra prioritaria en la biblioteca eterna. Pregunta lo que quieras sobre el universo, la ciencia o los secretos del tiempo."
+        else:
+            ans = f"Gracias por {mult}{gift_name}, {safe_user}. Un dato cósmico: una sola cucharadita de estrella de neutrones pesaría más que toda la población humana reunida."
+        self.remember("Arquitecto", ans)
+        return ans
+
+    def reply_to_share(self, user: str) -> str:
+        safe_user = _first_name(user, "amigo")
+        templates = (
+            f"Gracias por abrir el portal a otras mentes, {safe_user}. El conocimiento crece cuando se comparte.",
+            f"Señal amplificada, {safe_user}. Tu gesto acaba de traer nuevas mentes a la sala.",
+            f"El eco de tu transmisión ha llegado lejos, {safe_user}. Gracias por compartir el directo.",
+            f"Registro tu impulso, {safe_user}. Pocos ayudan a despertar a otros.",
+        )
+        return random.choice(templates)
+
+    def reply_to_superchat(self, user: str, amount_str: str, message: str, tier: str) -> str:
+        first_name = _first_name(user, "aliado")
+        msg_clean = (message or "").strip()
+        if msg_clean:
+            prompt = (
+                f"SUPER CHAT DE YOUTUBE ({amount_str}, nivel {tier}): '{first_name}' pregunta o dice: \"{msg_clean}\". "
+                "Agradécele brevemente con respeto por su apoyo y responde DIRECTO su mensaje con un dato real, claro y brillante (2 o 3 oraciones, máx 48 palabras)."
+            )
+        else:
+            prompt = (
+                f"SUPER CHAT DE YOUTUBE ({amount_str}, nivel {tier}) de '{first_name}'. "
+                "Agradécele con porte solemne e invítalo al Muro de la Élite regalándole un dato científico o cósmico sorprendente en 2 oraciones."
+            )
+        raw = self._call_gemini(prompt, temperature=0.72)
+        if raw:
+            ans = _clean_speech(raw)
+        else:
+            ans = f"Gracias por tu Super Chat de {amount_str}, {first_name}. Tu nombre queda grabado en el Muro de la Élite."
+        self.remember(first_name, f"SuperChat {amount_str}: {msg_clean}")
+        self.remember("Arquitecto", ans)
+        return ans
+
+    def reply_to_goal_reached(self, goal_title: str, goal_target: int) -> str:
+        prompt = (
+            f"¡La sala acaba de completar la meta del LIVE ({goal_target} regalos) para desbloquear '{goal_title}'! "
+            "Celebra con porte cósmico monumental y revela un dato extraordinario y real del universo, la ciencia o la historia prohibida en 3 oraciones."
+        )
+        raw = self._call_gemini(prompt, temperature=0.88)
+        if raw:
+            ans = _clean_speech(raw)
+        else:
+            ans = f"La meta ha sido cumplida. Se abre el {goal_title}: cada átomo de hierro en tu sangre nació en el corazón de una estrella que explotó millones de años antes de que existiera la Tierra."
+        self.remember("Meta", ans)
+        return ans
+
+    def reply_to_follow(self, user: str) -> str:
+        safe_user = _safe_name(user, "iniciado")
+        choices = [i for i in range(len(FOLLOW_TEMPLATES)) if i != self._last_follow_idx]
+        idx = random.choice(choices)
+        self._last_follow_idx = idx
+        return FOLLOW_TEMPLATES[idx].format(user=safe_user)
+
+    @staticmethod
+    def _format_names(users: List[str]) -> str:
+        clean = [_safe_name(u, "") for u in users if u and u.strip()]
+        clean = [c for c in clean if c]
+        if not clean:
+            return "viajeros"
+        if len(clean) == 1:
+            return clean[0]
+        if len(clean) == 2:
+            return f"{clean[0]} y {clean[1]}"
+        return ", ".join(clean[:-1]) + f" y {clean[-1]}"
+
+    def reply_to_join_batch(self, users: List[str]) -> str:
+        clean = [_safe_name(u, "") for u in users if u and u.strip()]
+        clean = [c for c in clean if c]
+        names_str = self._format_names(clean)
+        pool = JOIN_SINGLE_TEMPLATES if len(clean) == 1 else JOIN_BATCH_TEMPLATES
+        choices = [i for i in range(len(pool)) if i != self._last_join_idx] or [0]
+        idx = random.choice(choices)
+        self._last_join_idx = idx
+        return pool[idx].format(names=names_str)
+
+    def reply_to_manual_greet(self, names: List[str], note: str = "") -> str:
+        names_str = self._format_names(names)
+        note_clean = (note or "").strip()
+        if note_clean:
+            prompt = (
+                f"Saluda personalmente y en vivo a {names_str} con tu voz solemne y misteriosa de entidad cósmica. "
+                f"Contexto del director: {note_clean}. Máximo 2 oraciones cálidas e intrigantes, llamándolos por su nombre."
+            )
+            raw = self._call_gemini(prompt, temperature=0.84)
+            if raw:
+                return _clean_speech(raw)
+        return self.reply_to_join_batch(names)
+
+    def reply_to_like_milestone(self, likes: int) -> str:
+        prompt = (
+            f"El LIVE acaba de alcanzar {likes} me gusta en total. "
+            "Agradece a la sala con tono supremo y enigmático en 2 oraciones, "
+            "y anuncia que abrirás un enigma más profundo del universo o la ciencia."
+        )
+        raw = self._call_gemini(prompt, temperature=0.85)
+        if raw:
+            return _clean_speech(raw)
+        return f"Ya sumamos {likes} pulsos de energía en el archivo. Quédense cerca: el próximo enigma del cosmos que abriré pocos se detienen a comprenderlo."
+
+    def evaluate_trivia_answer(self, user: str, comment: str, active_trivia: Dict[str, Any]) -> Optional[str]:
+        kws = [k.lower() for k in (active_trivia.get("answer_keywords") or []) if k]
+        if not kws:
+            return None
+        c_low = re.sub(r"[^a-z0-9áéíóúñ ]", " ", (comment or "").lower()).strip()
+        words = c_low.split()
+        matched = any((kw in words if len(kw) <= 2 else kw in c_low) for kw in kws)
+        if matched:
+            safe_user = _safe_name(user, "estratega")
+            return f"Exacto, {safe_user}. Has visto más allá del velo. Mente despierta en esta sala."
+        return None
+
+    def generate_idle_segment(self, active_topic: str, kind: str = "", recent_headlines: Optional[List[str]] = None) -> Dict[str, Any]:
+        # Weighted ~67% captivating science facts / cosmic secrets / mysteries + ~33% interactive A/B trivias/dilemmas
+        target_kind = kind or random.choice(["secret", "secret", "science_fact", "mystery", "trivia", "dilemma"])
+        domain = self._pick_domain(active_topic)
+        avoid = (recent_headlines or [])[-12:]
+        is_quiz = target_kind in ("trivia", "dilemma", "challenge")
+        opt_rule = (
+            '"options": ["A) Opción corta (máx 4 palabras)", "B) Opción corta (máx 4 palabras)"], '
+            if is_quiz else
+            '"options": [], '
+        )
+        prompt = (
+            f"Genera 1 intervención fascinante tipo '{target_kind}' para un LIVE interactivo de TikTok.\n"
+            f"Dominio obligatorio de esta intervención: {domain}.\n"
+            f"Titulares recientes a NO repetir jamás: {avoid}.\n"
+            f"{self._memory_block()}"
+            "Devuelve SOLO JSON válido con esta estructura exacta:\n"
+            '{"type": "' + target_kind + '", "headline": "TITULAR DE 2 A 4 PALABRAS", '
+            '"speech": "2 o 3 oraciones directas con un hecho REAL, sorprendente y concreto estilo documental de Netflix, cerrando con una pregunta inteligente (máx 44 palabras, cero poesía vacía, cero emojis ni asteriscos)", '
+            + opt_rule +
+            '"answer_keywords": ["a o palabra clave corta si es trivia"], '
+            '"correct_answer": "revelación clara de 1 oración si hay respuesta correcta, o vacío"}'
+        )
+        raw = self._call_gemini(prompt, json_mode=True, temperature=0.92)
+        if raw:
+            try:
+                clean = re.sub(r"^```(?:json)?\s*|\s*```$", "", raw.strip(), flags=re.I)
+                data = json.loads(clean)
+                if data.get("speech") and data.get("headline"):
+                    data["speech"] = _clean_speech(str(data["speech"]))
+                    data["headline"] = _trim_word_boundary(str(data["headline"]).upper(), 36)
+                    data["options"] = [_trim_word_boundary(str(o), 56) for o in (data.get("options") or [])[:4]] if is_quiz else []
+                    data["answer_keywords"] = [str(k).lower()[:24] for k in (data.get("answer_keywords") or [])[:4]]
+                    data["correct_answer"] = _clean_speech(str(data.get("correct_answer") or ""))[:200]
+                    data["type"] = target_kind
+                    self.remember("Reto", data["headline"])
+                    return data
+            except Exception as exc:
+                logger.debug("Parse JSON idle fallback: %s", exc)
+        picks = [s for s in FALLBACK_IDLE if s["headline"] not in avoid] or FALLBACK_IDLE
+        picked = dict(random.choice(picks))
+        self.remember("Reto", picked["headline"])
+        return picked
+
+
+async def _edge_tts_to_file(text: str, out_path: Path, voice: str) -> None:
+    import edge_tts
+    comm = edge_tts.Communicate(text, voice=voice, rate="-10%", pitch="-14Hz")
+    await asyncio.wait_for(comm.save(str(out_path)), timeout=45)
+
+
+async def _probe_audio_duration(mp3_path: Path, fallback_text: str) -> float:
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "ffprobe", "-v", "error",
+            "-show_entries", "format=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            str(mp3_path),
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=8)
+        dur = float(out.decode("utf-8", errors="ignore").strip())
+        if 0.5 <= dur <= 90.0:
+            return round(dur, 2)
+    except Exception:
+        pass
+    return round(max(4.0, min(32.0, len(fallback_text.split()) / 2.0 + 2.0)), 2)
+
+
+async def synthesize_architect_voice(text: str, out_mp3: Path) -> Tuple[Path, float]:
+    """Sintetiza la voz profunda monumental estilo Thanos (Edge-TTS + pitch/chest DSP FFmpeg)."""
+    clean = _clean_speech(text)
+    if not clean:
+        raise ValueError("Texto vacío para síntesis de voz.")
+    out_mp3.parent.mkdir(parents=True, exist_ok=True)
+    raw_mp3 = out_mp3.with_suffix(".raw.mp3")
+
+    last_err: Optional[Exception] = None
+    # Strictly Latin-American deep male voices (NEVER es-ES Spain accent); retry Jorge first!
+    for idx, voice in enumerate(("es-MX-JorgeNeural", "es-MX-JorgeNeural", "es-CO-GonzaloNeural", "es-AR-TomasNeural", "es-CL-LorenzoNeural")):
+        try:
+            if idx == 1:
+                await asyncio.sleep(0.5)
+            await _edge_tts_to_file(clean, raw_mp3, voice)
+            if raw_mp3.is_file() and raw_mp3.stat().st_size > 2000:
+                last_err = None
+                break
+        except Exception as exc:
+            last_err = exc
+            logger.warning("Edge-TTS (%s) aviso: %s", voice, str(exc)[:90])
+    if last_err or not raw_mp3.is_file():
+        raise RuntimeError(f"Edge-TTS falló en todas las voces: {last_err}")
+
+    af = (
+        "aresample=44100,"
+        "asetrate=44100*0.86,"
+        "aresample=44100,"
+        "atempo=1.13,"
+        "highpass=f=45,"
+        "equalizer=f=82:t=q:w=1.1:g=5.5,"
+        "equalizer=f=180:t=q:w=1.2:g=2.5,"
+        "equalizer=f=420:t=q:w=1.4:g=-2.5,"
+        "equalizer=f=2900:t=q:w=1.2:g=3.5,"
+        "acompressor=threshold=-18dB:ratio=3.5:attack=10:release=130,"
+        "aecho=0.88:0.90:28|58:0.14|0.07,"
+        "loudnorm=I=-14:TP=-1.5:LRA=6"
+    )
+    proc = await asyncio.create_subprocess_exec(
+        "ffmpeg", "-y", "-loglevel", "error",
+        "-i", str(raw_mp3),
+        "-af", af,
+        "-ar", "44100", "-ac", "2", "-c:a", "libmp3lame", "-b:a", "160k",
+        str(out_mp3),
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    await asyncio.wait_for(proc.communicate(), timeout=45)
+    raw_mp3.unlink(missing_ok=True)
+    if not out_mp3.is_file() or out_mp3.stat().st_size < 2000:
+        raise RuntimeError(f"FFmpeg no generó el audio estilo Thanos: {out_mp3}")
+    duration_sec = await _probe_audio_duration(out_mp3, clean)
+    return out_mp3, duration_sec

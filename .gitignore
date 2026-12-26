@@ -1,0 +1,10 @@
+runtime_audio/
+session_state.json
+__pycache__/
+*.pyc
+*.log
+*.raw.mp3
+.env
+api_keys.json
+youtube_token.json
+dry_run_test.mp4

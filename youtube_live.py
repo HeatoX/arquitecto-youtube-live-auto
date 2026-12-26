@@ -1,0 +1,264 @@
+"""El Arquitecto v2.0 — Conector Real-Time para YouTube LIVE.
+
+Soporta:
+  1. pytchat (0 cuota YouTube Data API) — lee chat, Super Chats y Membresías.
+  2. Respaldo oficial YouTube Data API v3 (liveChatMessages.list) usando el token
+     verificado de @MONOPOLIOCERO (solo lectura, ya autorizado).
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import re
+import time
+from pathlib import Path
+from typing import Any, Awaitable, Callable, Dict, Optional
+
+import requests
+
+logger = logging.getLogger("Arquitecto.YouTubeLive")
+
+YT_TOKEN_PATH = Path(
+    r"C:\Users\PABLO\Desktop\IMPERIO_AUTOMATIZADO\01_YOUTUBE_PROYECTO_1_ES\01_Monopolio_Cero\brain\youtube_token.json"
+)
+_VID_RE = re.compile(r"(?:v=|youtu\.be/|youtube\.com/live/|youtube\.com/shorts/)([A-Za-z0-9_-]{11})")
+_RAW_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+
+
+def _load_yt_service():
+    env_tok = os.getenv("YOUTUBE_TOKEN_JSON", "").strip()
+    if not env_tok and not YT_TOKEN_PATH.is_file():
+        return None
+    try:
+        from google.auth.transport.requests import Request
+        from google.oauth2.credentials import Credentials
+        from googleapiclient.discovery import build
+
+        info = json.loads(env_tok) if env_tok else json.loads(YT_TOKEN_PATH.read_text(encoding="utf-8"))
+        creds = Credentials.from_authorized_user_info(info)
+        if creds.expired and creds.refresh_token:
+            creds.refresh(Request())
+        return build("youtube", "v3", credentials=creds, cache_discovery=False)
+    except Exception as exc:
+        logger.warning("No se pudo inicializar YouTube OAuth: %s", str(exc)[:100])
+        return None
+
+
+def verify_youtube_channel() -> Dict[str, Any]:
+    """Comprueba en vivo que el token OAuth de @MONOPOLIOCERO esté activo."""
+    yt = _load_yt_service()
+    if yt is None:
+        return {"ok": False, "error": "Token OAuth no disponible"}
+    try:
+        res = yt.channels().list(part="snippet,statistics", mine=True).execute()
+        items = res.get("items") or []
+        if not items:
+            return {"ok": False, "error": "No se encontró canal vinculado"}
+        ch = items[0]
+        sn = ch.get("snippet") or {}
+        st = ch.get("statistics") or {}
+        return {
+            "ok": True,
+            "channel_id": ch.get("id"),
+            "title": sn.get("title"),
+            "custom_url": sn.get("customUrl"),
+            "subscribers": int(st.get("subscriberCount") or 0),
+        }
+    except Exception as exc:
+        return {"ok": False, "error": str(exc)[:140]}
+
+
+def resolve_live_video_id(target: str) -> Optional[str]:
+    """Resuelve un handle (@MONOPOLIOCERO), URL o Video ID al video_id activo en vivo."""
+    t = (target or "").strip()
+    if not t:
+        t = "@MONOPOLIOCERO"
+    if _RAW_ID_RE.match(t):
+        return t
+    m = _VID_RE.search(t)
+    if m:
+        return m.group(1)
+
+    # 1. Official OAuth active broadcast lookup (when querying own channel handle)
+    clean_handle = t.lstrip("@").strip()
+    if clean_handle.lower() in ("monopoliocero", "mine", "me"):
+        yt = _load_yt_service()
+        if yt is not None:
+            try:
+                res = yt.liveBroadcasts().list(part="id,snippet,status", broadcastStatus="active", mine=True).execute()
+                items = res.get("items") or []
+                if items:
+                    return str(items[0]["id"])
+            except Exception as exc:
+                logger.debug("liveBroadcasts lookup aviso: %s", str(exc)[:90])
+
+    # 2. Public /@handle/live canonical check (0 quota)
+    try:
+        url = f"https://www.youtube.com/@{clean_handle}/live"
+        r = requests.get(
+            url,
+            headers={"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131.0"},
+            timeout=10,
+            allow_redirects=True,
+        )
+        if r.status_code == 200:
+            html = r.text
+            # Ensure it is genuinely a live broadcast page
+            if '"isLive":true' in html or '"isLiveNow":true' in html or '"liveBroadcastDetails"' in html:
+                m_can = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/watch\?v=([A-Za-z0-9_-]{11})"', html)
+                if m_can:
+                    return m_can.group(1)
+                m_vid = re.search(r'"videoId":"([A-Za-z0-9_-]{11})"', html)
+                if m_vid:
+                    return m_vid.group(1)
+    except Exception as exc:
+        logger.debug("Public YouTube /live lookup aviso: %s", str(exc)[:90])
+    return None
+
+
+def _classify_superchat_tier(amount_value: float) -> str:
+    if amount_value >= 50.0:
+        return "legendary"
+    if amount_value >= 15.0:
+        return "epic"
+    if amount_value >= 5.0:
+        return "medium"
+    return "small"
+
+
+class YouTubeLiveListener:
+    def __init__(
+        self,
+        on_connect: Callable[[str], Awaitable[None]],
+        on_disconnect: Callable[[str], Awaitable[None]],
+        on_comment: Callable[[str, str], Awaitable[None]],
+        on_superchat: Callable[[str, str, str, str], Awaitable[None]],
+        on_log: Callable[[str, str], None],
+    ) -> None:
+        self.on_connect = on_connect
+        self.on_disconnect = on_disconnect
+        self.on_comment = on_comment
+        self.on_superchat = on_superchat
+        self.on_log = on_log
+        self.want_connect = False
+        self.video_id: Optional[str] = None
+
+    async def run(self, target: str) -> None:
+        self.want_connect = True
+        backoffs = (10, 20, 30)
+        attempt = 0
+
+        while self.want_connect:
+            vid = await asyncio.to_thread(resolve_live_video_id, target)
+            if not vid:
+                wait_s = backoffs[min(attempt, len(backoffs) - 1)]
+                attempt += 1
+                self.on_log("system", f"📺 YouTube LIVE no detectado en '{target}'. Reintentando en {wait_s}s...")
+                await self.on_disconnect("")
+                try:
+                    await asyncio.sleep(wait_s)
+                except asyncio.CancelledError:
+                    break
+                continue
+
+            self.video_id = vid
+            attempt = 0
+            await self.on_connect(vid)
+
+            ok = await self._run_pytchat(vid)
+            if not ok and self.want_connect:
+                self.on_log("system", "📺 Cambiando a YouTube Data API v3 oficial...")
+                await self._run_official_api(vid)
+
+            await self.on_disconnect(vid)
+            if not self.want_connect:
+                break
+            try:
+                await asyncio.sleep(10)
+            except asyncio.CancelledError:
+                break
+
+    async def _run_pytchat(self, vid: str) -> bool:
+        try:
+            import pytchat
+            chat = await asyncio.to_thread(pytchat.create, video_id=vid, interruptable=False)
+        except Exception as exc:
+            self.on_log("error", f"pytchat no inició ({vid}): {str(exc)[:90]}")
+            return False
+
+        try:
+            while self.want_connect and await asyncio.to_thread(chat.is_alive):
+                data = await asyncio.to_thread(chat.get)
+                items = await asyncio.to_thread(data.sync_items)
+                for c in items:
+                    author = str(getattr(getattr(c, "author", None), "name", "Espectador") or "Espectador")
+                    msg = str(getattr(c, "message", "") or "").strip()
+                    ctype = str(getattr(c, "type", "textMessage") or "textMessage")
+                    if ctype == "superChat":
+                        amt_str = str(getattr(c, "amountString", "$5") or "$5")
+                        amt_val = float(getattr(c, "amountValue", 5.0) or 5.0)
+                        tier = _classify_superchat_tier(amt_val)
+                        await self.on_superchat(author, amt_str, msg, tier)
+                    elif ctype == "newSponsor":
+                        await self.on_superchat(author, "MEMBRESÍA", msg or "Nuevo miembro del canal", "epic")
+                    elif msg:
+                        await self.on_comment(author, msg)
+                await asyncio.sleep(1.5)
+            return True
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.on_log("error", f"pytchat aviso: {str(exc)[:90]}")
+            return False
+        finally:
+            try:
+                await asyncio.to_thread(chat.terminate)
+            except Exception:
+                pass
+
+    async def _run_official_api(self, vid: str) -> None:
+        yt = await asyncio.to_thread(_load_yt_service)
+        if yt is None:
+            return
+        try:
+            meta = await asyncio.to_thread(
+                lambda: yt.videos().list(part="liveStreamingDetails", id=vid).execute()
+            )
+            items = meta.get("items") or []
+            chat_id = ((items[0].get("liveStreamingDetails") or {}).get("activeLiveChatId")) if items else None
+            if not chat_id:
+                self.on_log("error", f"YouTube LIVE ({vid}) sin activeLiveChatId.")
+                return
+            page_token = None
+            first_pass = True
+            while self.want_connect:
+                req_kw = {"liveChatId": chat_id, "part": "snippet,authorDetails", "maxResults": 100}
+                if page_token:
+                    req_kw["pageToken"] = page_token
+                resp = await asyncio.to_thread(lambda: yt.liveChatMessages().list(**req_kw).execute())
+                page_token = resp.get("nextPageToken")
+                wait_ms = max(4000, int(resp.get("pollingIntervalMillis") or 5000))
+                if not first_pass:
+                    for it in (resp.get("items") or []):
+                        sn = it.get("snippet") or {}
+                        ad = it.get("authorDetails") or {}
+                        author = str(ad.get("displayName") or "Espectador")
+                        mtype = sn.get("type")
+                        if mtype == "superChatEvent":
+                            sc = sn.get("superChatDetails") or {}
+                            amt_str = str(sc.get("amountDisplayString") or "$5")
+                            amt_micros = int(sc.get("amountMicros") or 5_000_000) / 1_000_000.0
+                            await self.on_superchat(author, amt_str, str(sc.get("userComment") or ""), _classify_superchat_tier(amt_micros))
+                        else:
+                            msg = str(sn.get("displayMessage") or "").strip()
+                            if msg:
+                                await self.on_comment(author, msg)
+                first_pass = False
+                await asyncio.sleep(wait_ms / 1000.0)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:
+            self.on_log("error", f"YouTube API chat aviso: {str(exc)[:100]}")

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Panel Director v2.0 — El Arquitecto (TikTok + YouTube LIVE)</title>
+<style>
+  :root { --gold:#e8c068; --bg:#07080d; --card:#10121a; --line:rgba(232,192,104,.28); }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { background:var(--bg); color:#f2efe8; font-family:"Segoe UI",system-ui,sans-serif; padding:20px; }
+  .wrap { max-width:1220px; margin:0 auto; display:grid; gap:14px; }
+  header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; border-bottom:1px solid var(--line); padding-bottom:12px; }
+  h1 { color:var(--gold); font-size:20px; letter-spacing:1px; }
+  .btn { background:#1c202d; color:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 12px; cursor:pointer; font-weight:700; font-size:12.5px; transition:.15s; }
+  .btn:hover { background:#272c3e; }
+  .btn.gold { background:linear-gradient(135deg,#c99738,#ffe194); color:#090806; border:none; }
+  .btn.danger { background:#45151d; border-color:#ff4b5e; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(310px,1fr)); gap:14px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:15px; display:flex; flex-direction:column; gap:9px; }
+  .card h2 { font-size:13px; color:var(--gold); letter-spacing:1.1px; text-transform:uppercase; }
+  input, select, textarea { width:100%; background:#08090e; color:#fff; border:1px solid rgba(255,255,255,.16); border-radius:9px; padding:8px 10px; font-size:13px; }
+  .row { display:flex; flex-wrap:wrap; gap:7px; }
+  .stats { display:flex; flex-wrap:wrap; gap:10px; font-size:12px; color:#d8d3c8; margin-top:6px; align-items:center; }
+  .badge { padding:4px 9px; border-radius:99px; font-size:11px; font-weight:700; background:#2b151a; color:#ff6b7b; }
+  .badge.on { background:#102b1c; color:#4cff9b; }
+  .badge.warn { background:#2c220f; color:#ffe194; }
+  #feed { max-height:260px; overflow-y:auto; display:flex; flex-direction:column; gap:6px; font-size:12.5px; }
+  .log-item { padding:7px 10px; border-radius:8px; background:#090b10; border-left:3px solid var(--gold); word-break:break-word; }
+  .log-item.gift { border-left-color:#ffbe3b; }
+  .log-item.chat { border-left-color:#4fa3ff; }
+  .log-item.error { border-left-color:#ff4d5e; }
+  .gifters { font-size:12px; color:#e8d39a; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>♟️ EL ARQUITECTO v2.0 — TIKTOK &amp; YOUTUBE LIVE IA</h1>
+      <div class="stats">
+        <span id="tt-badge" class="badge">TikTok: OFF</span>
+        <span id="yt-badge" class="badge">YouTube: OFF</span>
+        <span id="spk-badge" class="badge">En reposo</span>
+        <span>👁️ <b id="st-view">0</b></span>
+        <span>❤️ <b id="st-like">0</b></span>
+        <span>💬 <b id="st-msg">0</b></span>
+        <span>🎁 <b id="st-gift">0</b></span>
+        <span>🔗 <b id="st-sh">0</b></span>
+        <span>⏳ <b id="st-q">0</b></span>
+        <span>🧠 <b id="st-ai">0/600</b></span>
+      </div>
+    </div>
+    <div class="row">
+      <button class="btn danger" onclick="post('/api/director/standby', {})">🛑 Detener Todo</button>
+      <button class="btn" onclick="copyUrl('/?autostart=1', this)">📋 URL 9:16 (TT/YT Shorts)</button>
+      <button class="btn" onclick="copyUrl('/?autostart=1&layout=wide', this)">📋 URL 16:9 (YT PC)</button>
+      <a href="/" target="_blank" class="btn gold" style="text-decoration:none;">🎬 Escenario</a>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="card">
+      <h2>1A. TikTok LIVE Real</h2>
+      <input id="tt-handle" value="monopoliocero" placeholder="Usuario sin @ (ej. monopoliocero)" />
+      <div class="row">
+        <button class="btn gold" onclick="connectTT()">Conectar TikTok</button>
+        <button class="btn danger" onclick="post('/api/tiktok/disconnect', {})">Desconectar</button>
+      </div>
+      <h2 style="margin-top:8px;">1B. YouTube LIVE Real</h2>
+      <input id="yt-target" value="@MONOPOLIOCERO" placeholder="@handle, URL en vivo o Video ID" />
+      <div class="row">
+        <button class="btn gold" onclick="connectYT()">Conectar YouTube</button>
+        <button class="btn danger" onclick="post('/api/youtube/disconnect', {})">Desconectar</button>
+      </div>
+      <small style="color:#a7a296;">Puedes emitir en TikTok, en YouTube o en AMBAS a la vez. Reconexión automática activa.</small>
+      <div class="gifters" id="top-gifters"></div>
+    </div>
+
+    <div class="card">
+      <h2>2. Simulador Dual-Platform</h2>
+      <input id="sim-user" value="Carlos" placeholder="Nombre del espectador" />
+      <input id="sim-msg" value="¿Qué pasa realmente dentro de un agujero negro?" placeholder="Mensaje de chat..." />
+      <div class="row">
+        <button class="btn" onclick="simChat('TT')">💬 Chat TT</button>
+        <button class="btn" onclick="simChat('YT')">💬 Chat YT</button>
+        <button class="btn" onclick="simFollow()">❤️ Follow</button>
+        <button class="btn" onclick="simShare()">🔗 Share</button>
+        <select id="gift-combo" style="width:68px;">
+          <option value="1">x1</option><option value="5">x5</option><option value="10">x10</option>
+        </select>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="simGift('Rosa','small')">🌹 Rosa</button>
+        <button class="btn" onclick="simGift('Café','small')">☕ Café</button>
+        <button class="btn" onclick="simGift('Dona','medium')">🍩 Dona</button>
+        <button class="btn" onclick="simGift('Perfume','medium')">💐 Perfume</button>
+        <button class="btn" onclick="simGift('Gorra','medium')">🎩 Gorra</button>
+        <button class="btn" onclick="simGift('Corona','medium')">👑 Corona</button>
+        <button class="btn" onclick="simGift('Galaxia','epic')">🌌 Galaxia</button>
+        <button class="btn gold" onclick="simGift('León','legendary')">🦁 León</button>
+        <button class="btn gold" onclick="simGift('Universo','legendary')">🪐 Universo</button>
+        <button class="btn gold" onclick="simSuperChat()">💲 Super Chat YT</button>
+      </div>
+      <h2 style="margin-top:4px;">Guiones Rápidos (1 Clic)</h2>
+      <div class="row">
+        <button class="btn" onclick="preset('open')">🎬 Apertura</button>
+        <button class="btn" onclick="preset('rose')">🌹 Pedir Rosa</button>
+        <button class="btn" onclick="preset('follow')">🔥 Seguir</button>
+        <button class="btn" onclick="preset('close')">👑 Cierre</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Controles del Director</h2>
+      <select id="topic-sel">
+        <option>Modo Omnisciente (Universo, Ciencia, Secretos y Poder)</option>
+        <option>Universo, Agujeros Negros y Cosmología</option>
+        <option>Ciencia de Frontera y Física Cuántica</option>
+        <option>Secretos de la Historia y Civilizaciones Perdidas</option>
+        <option>Misterios del Planeta, Océanos y Mente Humana</option>
+        <option>Psicología Oscura y Poder Global</option>
+      </select>
+      <div class="row">
+        <button class="btn" onclick="applyTopic()">Aplicar Tema</button>
+        <button class="btn" id="idle-btn" onclick="toggleIdle()">Auto-Datos: ON</button>
+      </div>
+      <div class="row" style="align-items:center;">
+        <button class="btn" id="bgm-btn" onclick="toggleBgm()">🎵 Fondo Cósmico: ON</button>
+        <input id="bgm-vol" type="range" min="0" max="100" value="22" oninput="previewBgmVol(this.value)" onchange="setBgmVol(this.value)" style="flex:1;min-width:80px;padding:0;" />
+        <span id="bgm-vol-lbl" style="font-size:12px;color:#e8c068;min-width:34px;text-align:right;">22%</span>
+      </div>
+      <div class="row">
+        <button class="btn" onclick="post('/api/director/challenge',{kind:'trivia'})">🎯 Trivia</button>
+        <button class="btn" onclick="post('/api/director/challenge',{kind:'dilemma'})">⚖️ Dilema</button>
+        <button class="btn" onclick="post('/api/director/challenge',{kind:'secret'})">🗝️ Secreto</button>
+      </div>
+      <div class="row">
+        <button class="btn danger" onclick="post('/api/director/skip', {})">⏭️ Saltar / Callar</button>
+        <button class="btn" onclick="post('/api/director/clear_queue', {})">🗑️ Limpiar Cola</button>
+      </div>
+      <div class="row" style="align-items:center;">
+        <input id="goal-title-in" placeholder="Meta (ej. Archivo Prohibido)" style="flex:1;min-width:120px;" />
+        <input id="goal-target-in" type="number" min="1" max="9999" value="20" style="width:66px;" />
+        <button class="btn" onclick="applyGoal(false)">🎯 Meta</button>
+        <button class="btn" onclick="applyGoal(true)">↺ 0</button>
+      </div>
+      <textarea id="say-txt" rows="2" placeholder="Haz que El Arquitecto diga exactamente esto..."></textarea>
+      <button class="btn gold" onclick="directorSay()">🎙️ Hablar Ahora</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+      <h2>👋 Entraron a la Sala (1 Clic para Saludar)</h2>
+      <button class="btn" id="greet-btn" onclick="toggleGreet()">👋 Auto-Saludar: ON</button>
+    </div>
+    <div class="row">
+      <input id="greet-names" placeholder="Nombre o varios separados por coma (ej. Ana, Carlos)..." style="flex:1;min-width:200px;" />
+      <button class="btn gold" onclick="manualGreet()">👋 Saludar Ahora</button>
+    </div>
+    <div id="joiners-chips" class="row" style="gap:6px;"></div>
+  </div>
+
+  <div class="card">
+    <h2>Registro en Tiempo Real</h2>
+    <div id="feed"></div>
+  </div>
+</div>
+
+<script>
+let autoIdle = true, autoGreet = true, bgmEnabled = true, bgmVolume = 0.22;
+const PRESETS = {
+  open: 'El archivo cósmico acaba de abrirse. Escribe en el chat cualquier pregunta sobre el universo, la ciencia, la historia oculta o la mente humana.',
+  rose: 'Si quieres desbloquear un nuevo dato científico en pantalla, deja una rosa. Cada aporte activa el archivo visual.',
+  follow: 'Si aún no sigues el canal, hazlo ahora. Aquí exploramos cada día los misterios reales del cosmos, la ciencia y la mente.',
+  close: 'Cerramos la sesión por hoy. Gracias a todos los que participaron desde TikTok y YouTube; nos vemos en la próxima emisión.'
+};
+
+async function post(url, body) {
+  const r = await fetch(url, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body) });
+  return r.json();
+}
+const connectTT = () => post('/api/tiktok/connect', { handle: document.getElementById('tt-handle').value });
+const connectYT = () => post('/api/youtube/connect', { target: document.getElementById('yt-target').value });
+const simChat = (platform) => post('/api/sim/chat', { user: document.getElementById('sim-user').value, comment: document.getElementById('sim-msg').value, platform });
+const simFollow = () => post('/api/sim/follow', { user: document.getElementById('sim-user').value });
+const simShare = () => post('/api/sim/share', { user: document.getElementById('sim-user').value });
+const simGift = (gift, tier) => post('/api/sim/gift', { user: document.getElementById('sim-user').value, gift, count: Number(document.getElementById('gift-combo').value || 1), tier });
+const simSuperChat = () => post('/api/sim/superchat', { user: document.getElementById('sim-user').value, amount: '$10 USD', message: document.getElementById('sim-msg').value, tier: 'epic' });
+const applyTopic = () => post('/api/director/config', { active_topic: document.getElementById('topic-sel').value });
+const toggleIdle = () => { autoIdle = !autoIdle; post('/api/director/config', { auto_idle: autoIdle }); };
+const toggleGreet = () => { autoGreet = !autoGreet; post('/api/director/config', { auto_greet_joins: autoGreet }); };
+const toggleBgm = () => { bgmEnabled = !bgmEnabled; post('/api/director/config', { bgm_enabled: bgmEnabled }); };
+const previewBgmVol = (v) => { document.getElementById('bgm-vol-lbl').textContent = `${v}%`; };
+const setBgmVol = (v) => { bgmVolume = Number(v) / 100; previewBgmVol(v); post('/api/director/config', { bgm_volume: bgmVolume }); };
+const preset = (key) => { if (PRESETS[key]) post('/api/director/say', { text: PRESETS[key], mood: 'normal' }); };
+const applyGoal = (reset) => post('/api/director/goal', { title: document.getElementById('goal-title-in').value || undefined, target: Number(document.getElementById('goal-target-in').value || 20), reset });
+const manualGreet = () => { const el = document.getElementById('greet-names'); if (!el.value.trim()) return; post('/api/director/greet', { users: el.value.trim(), note: '' }); el.value = ''; };
+const greetOne = (name) => post('/api/director/greet', { users: name, note: '' });
+const directorSay = () => { const el = document.getElementById('say-txt'); if (!el.value.trim()) return; post('/api/director/say', { text: el.value.trim(), mood: 'normal' }); el.value = ''; };
+
+function copyUrl(path, btn) {
+  const url = `${location.origin}${path}`;
+  const orig = btn.textContent;
+  navigator.clipboard?.writeText(url).then(() => {
+    btn.textContent = '✅ Copiada'; setTimeout(() => btn.textContent = orig, 1600);
+  }).catch(() => prompt('Copia esta URL:', url));
+}
+
+function renderJoiners(joiners, greeted) {
+  const wrap = document.getElementById('joiners-chips'); wrap.textContent = '';
+  const gset = new Set((greeted || []).map(x => String(x).toLowerCase()));
+  if (!joiners || !joiners.length) {
+    const h = document.createElement('small'); h.style.color = '#8e897f';
+    h.textContent = 'Aquí aparecerán quienes entren o escriban en vivo para saludarlos con 1 clic.';
+    wrap.appendChild(h); return;
+  }
+  joiners.forEach(name => {
+    const btn = document.createElement('button'); const isDone = gset.has(String(name).toLowerCase());
+    btn.className = 'btn'; btn.style.padding = '5px 10px'; btn.style.fontSize = '12px';
+    btn.style.borderColor = isDone ? '#2f8f5b' : 'rgba(232,192,104,.55)';
+    btn.textContent = `${isDone ? '✅' : '👋'} ${name}`; btn.onclick = () => greetOne(name);
+    wrap.appendChild(btn);
+  });
+}
+
+function renderFeed(logs) {
+  const feed = document.getElementById('feed'); feed.textContent = '';
+  (logs || []).slice().reverse().forEach(l => {
+    const div = document.createElement('div');
+    div.className = `log-item ${String(l.kind || '').replace(/[^a-z]/g, '')}`;
+    const b = document.createElement('b'); b.textContent = `[${l.ts || ''}] `;
+    div.appendChild(b); div.appendChild(document.createTextNode(String(l.text || '')));
+    feed.appendChild(div);
+  });
+}
+
+function connectWS() {
+  const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  const ws = new WebSocket(`${proto}//${location.host}/ws?role=control`);
+  ws.onclose = () => setTimeout(connectWS, 1500);
+  ws.onmessage = (ev) => {
+    const m = JSON.parse(ev.data); if (m.type !== 'state') return;
+    autoIdle = m.auto_idle; document.getElementById('idle-btn').textContent = `Auto-Datos: ${autoIdle ? 'ON' : 'OFF'}`;
+    if (typeof m.auto_greet_joins === 'boolean') { autoGreet = m.auto_greet_joins; document.getElementById('greet-btn').textContent = `👋 Auto-Saludar: ${autoGreet ? 'ON' : 'OFF'}`; }
+    if (typeof m.bgm_enabled === 'boolean') { bgmEnabled = m.bgm_enabled; document.getElementById('bgm-btn').textContent = `🎵 Fondo Cósmico: ${bgmEnabled ? 'ON' : 'OFF'}`; }
+    if (typeof m.bgm_volume === 'number') { bgmVolume = m.bgm_volume; const pct = Math.round(bgmVolume * 100); document.getElementById('bgm-vol').value = pct; document.getElementById('bgm-vol-lbl').textContent = `${pct}%`; }
+
+    const tb = document.getElementById('tt-badge');
+    tb.textContent = m.tiktok_connected ? `TikTok: @${m.tiktok_handle}` : 'TikTok: OFF';
+    tb.className = 'badge' + (m.tiktok_connected ? ' on' : '');
+    const yb = document.getElementById('yt-badge');
+    yb.textContent = m.youtube_connected ? `YouTube: ${m.youtube_video_id}` : 'YouTube: OFF';
+    yb.className = 'badge' + (m.youtube_connected ? ' on' : '');
+    const sb = document.getElementById('spk-badge');
+    sb.textContent = m.is_speaking ? '🎙️ Hablando' : 'En reposo';
+    sb.className = 'badge' + (m.is_speaking ? ' warn' : '');
+
+    document.getElementById('st-view').textContent = m.viewer_count || 0;
+    document.getElementById('st-like').textContent = m.likes || 0;
+    document.getElementById('st-msg').textContent = m.stats.messages;
+    document.getElementById('st-gift').textContent = m.stats.gifts;
+    document.getElementById('st-sh').textContent = m.stats.shares || 0;
+    document.getElementById('st-q').textContent = m.queue_size || 0;
+    if (m.ai_quota) document.getElementById('st-ai').textContent = `${m.ai_quota.daily_calls}/${m.ai_quota.daily_limit} (${m.ai_quota.dedicated_keys}k)`;
+    if (m.goal && !document.getElementById('goal-title-in').matches(':focus')) document.getElementById('goal-title-in').value = m.goal.title || '';
+    if (m.goal && !document.getElementById('goal-target-in').matches(':focus')) document.getElementById('goal-target-in').value = m.goal.target || 20;
+
+    const tg = m.top_gifters || [];
+    document.getElementById('top-gifters').textContent = tg.length ? '🏆 Top Tributo: ' + tg.map(g => `${g.user} (${g.count})`).join(' • ') : '';
+    renderJoiners(m.recent_joiners, m.greeted_users);
+    renderFeed(m.event_log);
+  };
+}
+connectWS();
+</script>
+</body>
+</html>

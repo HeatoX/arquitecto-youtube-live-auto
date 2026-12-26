@@ -1,0 +1,885 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>El Arquitecto v2.0 — Monopolio Cero LIVE IA</title>
+<style>
+  :root {
+    --gold: #e8c068;
+    --gold-bright: #ffe194;
+    --star: #93c5fd;
+    --bg: #030407;
+    --glass: rgba(6, 9, 16, 0.72);
+    --border: rgba(232, 192, 104, 0.42);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #020305;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+    color: #f4f1ea;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #stage-frame {
+    position: relative;
+    width: min(100vw, 56.25vh);
+    height: min(100vh, 177.78vw);
+    aspect-ratio: 9 / 16;
+    overflow: hidden;
+    background: #020306;
+    box-shadow: 0 0 110px rgba(0, 0, 0, 0.98), 0 0 1px rgba(232, 192, 104, 0.35);
+  }
+  /* Full-bleed zero black bars mode for TikTok LIVE Studio / OBS / YouTube LIVE */
+  body.autostart #stage-frame,
+  body.wide #stage-frame {
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    aspect-ratio: auto;
+    box-shadow: none;
+  }
+
+  /* ── 3-State Synchronized Real AI Video Stage ── */
+  #video-stage {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    background: #020306;
+    overflow: hidden;
+  }
+  #video-stage video {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    object-position: center center;
+    opacity: 0;
+    transition: opacity 0.48s ease-in-out;
+    will-change: opacity;
+    pointer-events: none;
+  }
+  #video-stage #vid-idle { opacity: 1; z-index: 1; }
+  #video-stage #vid-talk { z-index: 2; }
+  #video-stage #vid-power { z-index: 3; }
+
+  #atmo-fx {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    z-index: 5;
+    pointer-events: none;
+  }
+
+  #vignette {
+    position: absolute; inset: 0; z-index: 6; pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(2, 4, 10, 0.56) 0%, transparent 18%, transparent 74%, rgba(2, 3, 8, 0.84) 100%),
+      radial-gradient(ellipse at 50% 44%, transparent 52%, rgba(2, 3, 9, 0.58) 100%);
+  }
+  #flash {
+    position: absolute; inset: 0; z-index: 7; pointer-events: none; opacity: 0;
+    background: radial-gradient(circle at 50% 52%, rgba(255, 232, 160, 0.72), rgba(147, 197, 253, 0.28) 46%, transparent 80%);
+    transition: opacity 0.26s ease;
+    mix-blend-mode: screen;
+  }
+
+  /* ── Dynamic Holographic Science / Cosmos Portal (#topic-portal) ── */
+  #topic-portal {
+    position: relative;
+    align-self: center;
+    width: min(86%, 430px);
+    aspect-ratio: 16 / 9;
+    border-radius: 14px;
+    overflow: hidden;
+    background: rgba(4, 8, 16, 0.88);
+    border: 1.5px solid rgba(232, 192, 104, 0.62);
+    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.72), 0 0 22px rgba(232, 192, 104, 0.2);
+    opacity: 0;
+    max-height: 0;
+    transform: scale(0.94);
+    transition: opacity 0.45s ease, max-height 0.45s ease, transform 0.45s ease, border-width 0.3s ease;
+    border-width: 0;
+    pointer-events: none;
+    z-index: 11;
+  }
+  #topic-portal.show {
+    opacity: 1;
+    max-height: 230px;
+    transform: scale(1);
+    border-width: 1.5px;
+  }
+  body.wide #topic-portal {
+    position: fixed;
+    top: 15%;
+    right: 3.5%;
+    width: 30vw;
+    max-width: 440px;
+    max-height: none;
+  }
+  body.wide #topic-portal.show { max-height: 280px; }
+  #topic-portal video,
+  #topic-portal img {
+    position: absolute; inset: 0;
+    width: 100%; height: 100%;
+    object-fit: cover;
+    display: none;
+  }
+  #portal-badge {
+    position: absolute; left: 8px; bottom: 7px; z-index: 3;
+    background: rgba(3, 6, 12, 0.78);
+    border: 1px solid rgba(232, 192, 104, 0.55);
+    border-radius: 7px; padding: 3px 8px;
+    font-size: clamp(8.5px, 1.0vh, 11px); font-weight: 800;
+    letter-spacing: 1px; color: var(--gold-bright);
+    backdrop-filter: blur(6px);
+  }
+
+  /* Top Brand + Clock + Platform Pills + In-Flow Cards */
+  #top-bar {
+    position: absolute; top: 2.2%; left: 3.5%; right: 3.5%;
+    display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 12;
+  }
+  .brand-pill {
+    display: flex; align-items: center; justify-content: space-between; gap: 6px;
+    background: var(--glass); border: 1px solid var(--border);
+    backdrop-filter: blur(12px); border-radius: 14px;
+    padding: 7px 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+  }
+  .brand-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .brand-right { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
+  .live-dot {
+    width: 9px; height: 9px; border-radius: 50%; background: #ff3b4d; flex-shrink: 0;
+    box-shadow: 0 0 12px #ff3b4d; animation: pulseDot 1.3s infinite;
+  }
+  @keyframes pulseDot { 0%,100% { opacity: 1; transform: scale(1); } 50% { opacity: .45; transform: scale(.82); } }
+  .brand-title { font-size: clamp(9.5px, 1.28vh, 14px); font-weight: 800; letter-spacing: 1.1px; color: var(--gold-bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .plat-pill {
+    font-size: clamp(7.5px, 0.88vh, 10px); font-weight: 800;
+    padding: 2px 5px; border-radius: 5px;
+    background: rgba(255,255,255,0.08); color: rgba(255,255,255,0.52);
+    border: 1px solid rgba(255,255,255,0.14);
+  }
+  .plat-pill.on { background: rgba(16, 185, 129, 0.24); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.6); }
+  #viewer-pill {
+    display: none; font-size: clamp(8.2px, 0.94vh, 10.8px); font-weight: 800;
+    color: #fff; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255,255,255,0.22);
+    border-radius: 6px; padding: 2px 6px;
+  }
+  #clock-bar {
+    display: flex; justify-content: space-between; align-items: center;
+    padding: 2px 8px; font-size: clamp(8px, 0.92vh, 10.5px);
+    color: rgba(235, 228, 208, 0.82); font-weight: 700; letter-spacing: 0.6px;
+    text-shadow: 0 1px 6px #000;
+  }
+
+  #elite-ticker {
+    display: none; align-items: center; gap: 8px;
+    background: linear-gradient(90deg, rgba(232,192,104,0.22), rgba(6,9,16,0.78));
+    border-left: 3px solid var(--gold); border-radius: 6px;
+    padding: 4px 10px; font-size: clamp(8.5px, 1.0vh, 11.2px); color: var(--gold-bright);
+    letter-spacing: 0.6px; font-weight: 700;
+  }
+  #goal-bar {
+    display: none; flex-direction: column; gap: 3px;
+    background: rgba(6, 9, 16, 0.72); border: 1px solid rgba(232, 192, 104, 0.34);
+    border-radius: 8px; padding: 5px 10px; backdrop-filter: blur(8px);
+  }
+  #goal-text {
+    font-size: clamp(8.5px, 0.98vh, 11px); font-weight: 700; color: #f6e2a6;
+    display: flex; justify-content: space-between; gap: 8px;
+  }
+  #goal-track { height: 4px; background: rgba(255,255,255,0.12); border-radius: 4px; overflow: hidden; }
+  #goal-fill { height: 100%; width: 0%; background: linear-gradient(90deg, #b88a2d, #ffe6a1, #93c5fd); transition: width 0.45s ease; }
+
+  /* Active Trivia / Poll Card (in-flow inside #top-bar so ZERO overlap!) */
+  #challenge-card {
+    position: relative; z-index: 13; pointer-events: none;
+    background: var(--glass); border: 0 solid rgba(232, 192, 104, 0.58);
+    backdrop-filter: blur(12px); border-radius: 14px; padding: 0 12px;
+    max-height: 0; overflow: hidden; opacity: 0;
+    transform: translateY(-6px); transition: all 0.35s ease;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  }
+  #challenge-card.show {
+    max-height: 190px; padding: 9px 12px; border-width: 1px;
+    opacity: 1; transform: translateY(0);
+  }
+  #ch-head { font-size: clamp(9.5px, 1.14vh, 12.5px); color: var(--gold-bright); font-weight: 800; letter-spacing: 1.4px; }
+  #ch-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .ch-opt {
+    position: relative; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; padding: 6px 8px; border-radius: 8px;
+    background: rgba(232, 192, 104, 0.11); border: 1px solid rgba(232, 192, 104, 0.45);
+    font-size: clamp(9px, 1.08vh, 12px); line-height: 1.22;
+    font-weight: 700; color: #fff;
+    white-space: normal; word-break: break-word; overflow-wrap: anywhere;
+  }
+  .ch-vote-fill {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 0%;
+    background: linear-gradient(90deg, rgba(232,192,104,0.34), rgba(147,197,253,0.22));
+    transition: width 0.35s ease; z-index: 0;
+  }
+  .ch-opt-txt { position: relative; z-index: 1; }
+  .ch-opt-stat { position: relative; z-index: 1; font-size: 0.85em; color: var(--gold-bright); margin-top: 2px; }
+  #ch-bar { height: 3.5px; background: rgba(255,255,255,0.12); border-radius: 4px; margin-top: 7px; overflow: hidden; }
+  #ch-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #b88a2d, var(--gold-bright)); transition: width 0.25s linear; }
+
+  /* Gift Banner Popup */
+  #gift-banner {
+    position: absolute; top: 18%; left: 6%; right: 6%; z-index: 16; pointer-events: none;
+    text-align: center; padding: 11px 15px; border-radius: 15px;
+    background: linear-gradient(135deg, rgba(24, 20, 10, 0.94), rgba(8, 12, 22, 0.94));
+    border: 2px solid var(--gold); box-shadow: 0 0 38px rgba(232, 192, 104, 0.48);
+    transform: translateY(-20px) scale(0.92); opacity: 0;
+    transition: all 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  #gift-banner.show { transform: translateY(0) scale(1); opacity: 1; }
+  #gift-banner.legendary {
+    background: linear-gradient(135deg, rgba(58, 36, 6, 0.96), rgba(16, 12, 34, 0.96));
+    border: 2px solid #fff1b8;
+    box-shadow: 0 0 60px rgba(255, 220, 110, 0.85), 0 0 18px rgba(147, 197, 253, 0.6);
+  }
+  #gift-banner .gt { font-size: clamp(9.5px, 1.15vh, 12.5px); color: var(--gold); letter-spacing: 1.8px; font-weight: 800; }
+  #gift-banner .gn { font-size: clamp(13.5px, 1.9vh, 21px); color: #fff; font-weight: 900; margin-top: 2px; }
+
+  /* Caption, Whispers, Voice EQ & Karaoke Subtitles */
+  #caption-wrap {
+    position: absolute; left: 4.5%; right: 4.5%; bottom: 9.2%; z-index: 12; pointer-events: none;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  #chat-whispers { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  .whisper-pill {
+    max-width: 92%; background: rgba(4, 7, 14, 0.62);
+    border-left: 2px solid rgba(147, 197, 253, 0.72);
+    backdrop-filter: blur(6px); border-radius: 8px;
+    padding: 3px 9px; font-size: clamp(8.5px, 1.0vh, 11.2px);
+    color: rgba(226, 232, 240, 0.92); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .whisper-pill b { color: #bfdbfe; }
+  #question-pill {
+    align-self: flex-start; max-width: 95%;
+    background: rgba(12, 14, 22, 0.84); border: 1px solid rgba(232, 192, 104, 0.56);
+    backdrop-filter: blur(10px); border-radius: 11px; padding: 5px 11px;
+    font-size: clamp(9.5px, 1.14vh, 12.8px); color: var(--gold-bright); font-weight: 700;
+    opacity: 0; transition: opacity 0.25s ease;
+  }
+  #question-pill.show { opacity: 1; }
+  #subtitle-box {
+    background: rgba(4, 7, 14, 0.84); border: 1px solid rgba(232, 192, 104, 0.42);
+    backdrop-filter: blur(12px); border-radius: 15px; padding: 8px 14px 11px;
+    display: flex; flex-direction: column; align-items: center; gap: 6px;
+    min-height: 62px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+  }
+  #voice-eq {
+    width: 68%; height: 14px; display: flex; align-items: flex-end; justify-content: center; gap: 3px;
+  }
+  .eq-bar {
+    flex: 1; height: 2px; border-radius: 2px;
+    background: linear-gradient(180deg, var(--gold-bright), #b88628);
+    opacity: 0.32; transition: height 0.06s linear, opacity 0.15s ease;
+  }
+  #subtitle-text {
+    text-align: center;
+    font-size: clamp(12px, 1.56vh, 19px); line-height: 1.32; font-weight: 800;
+    color: rgba(244, 241, 234, 0.84);
+    text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
+  }
+  #subtitle-text .sw { transition: color 0.12s ease, text-shadow 0.12s ease; }
+  #subtitle-text .sw.lit {
+    color: var(--gold-bright);
+    text-shadow: 0 0 14px rgba(255, 225, 148, 0.55), 0 2px 8px rgba(0,0,0,0.95);
+  }
+
+  #gift-strip {
+    position: absolute; left: 4%; right: 4%; bottom: 2.2%; z-index: 12; pointer-events: none;
+    display: flex; justify-content: space-between; gap: 6px;
+    background: var(--glass); border: 1px solid rgba(232, 192, 104, 0.34);
+    backdrop-filter: blur(10px);
+    border-radius: 12px; padding: 6px 10px;
+    font-size: clamp(8.5px, 0.98vh, 11px); font-weight: 700; letter-spacing: 0.3px;
+    color: rgba(244,241,234,0.9);
+  }
+  #gift-strip span b { color: var(--gold-bright); }
+
+  #audio-unlock {
+    position: absolute; inset: 0; z-index: 40;
+    background: rgba(3, 5, 10, 0.58); backdrop-filter: blur(5px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    cursor: pointer; text-align: center; padding: 24px;
+  }
+  #audio-unlock button {
+    background: linear-gradient(135deg, #b9872b, #ffe399);
+    color: #090704; border: none; border-radius: 999px; padding: 14px 28px;
+    font-size: 15.5px; font-weight: 900; letter-spacing: 1px; cursor: pointer;
+    box-shadow: 0 0 36px rgba(232, 192, 104, 0.6);
+  }
+  #audio-unlock p { font-size: 13px; color: rgba(244,241,234,0.9); max-width: 290px; text-shadow: 0 2px 8px #000; }
+</style>
+</head>
+<body>
+<div id="stage-frame">
+  <div id="video-stage">
+    <img id="bg-fallback" src="/assets/architect_cosmic_master.jpg" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0;pointer-events:none;" />
+    <video id="vid-idle" src="/assets/architect_idle.mp4" poster="/assets/architect_cosmic_master.jpg" autoplay muted playsinline loop preload="auto"></video>
+    <video id="vid-talk" src="/assets/architect_talk.mp4" muted playsinline loop preload="auto"></video>
+    <video id="vid-power" src="/assets/architect_power.mp4" muted playsinline loop preload="auto"></video>
+  </div>
+  <canvas id="atmo-fx"></canvas>
+  <div id="vignette"></div>
+  <div id="flash"></div>
+
+  <div id="top-bar">
+    <div class="brand-pill">
+      <div class="brand-left">
+        <div class="live-dot" id="live-dot"></div>
+        <div class="brand-title">EL ARQUITECTO · IA EN VIVO</div>
+      </div>
+      <div class="brand-right">
+        <span class="plat-pill" id="pill-tt">TT</span>
+        <span class="plat-pill" id="pill-yt">YT</span>
+        <div id="viewer-pill"></div>
+      </div>
+    </div>
+    <div id="clock-bar">
+      <span id="clock-now">🕒 --:--:--</span>
+      <span id="clock-uptime">⏱️ 00:00</span>
+    </div>
+    <div id="elite-ticker">👑 MURO DE LA ÉLITE: <span id="elite-names"></span></div>
+    <div id="goal-bar">
+      <div id="goal-text"><span id="goal-title">🎯 Meta</span><span id="goal-count">0/20</span></div>
+      <div id="goal-track"><div id="goal-fill"></div></div>
+    </div>
+    <div id="challenge-card">
+      <div id="ch-head">RETO EN VIVO</div>
+      <div id="ch-opts"></div>
+      <div id="ch-bar"><div id="ch-bar-fill"></div></div>
+    </div>
+    <div id="topic-portal">
+      <video id="portal-vid" autoplay muted loop playsinline></video>
+      <img id="portal-img" alt="" />
+      <div id="portal-badge">📡 ARCHIVO VISUAL</div>
+    </div>
+  </div>
+
+  <div id="gift-banner">
+    <div class="gt" id="gb-tier">TRIBUTO RECIBIDO</div>
+    <div class="gn" id="gb-main"></div>
+  </div>
+
+  <div id="caption-wrap">
+    <div id="chat-whispers"></div>
+    <div id="question-pill"></div>
+    <div id="subtitle-box">
+      <div id="voice-eq"></div>
+      <div id="subtitle-text">El Archivo Cósmico está abierto... pregunta lo que quieras.</div>
+    </div>
+  </div>
+
+  <div id="gift-strip">
+    <span>🌹 <b>Rosa</b></span>
+    <span>🎩 <b>Gorra</b></span>
+    <span>🌌 <b>Galaxia</b></span>
+    <span>🦁 <b>León/Univ</b></span>
+  </div>
+
+  <div id="audio-unlock">
+    <button id="unlock-btn">🔊 ACTIVAR ESCENARIO Y AUDIO</button>
+    <p>Haz clic una vez para activar la voz profunda y los visuales dinámicos de El Arquitecto.</p>
+  </div>
+</div>
+
+<audio id="voice-player" crossorigin="anonymous"></audio>
+<audio id="bgm-player" src="/assets/architect_bgm_epic.mp3?v=2" loop preload="auto" crossorigin="anonymous"></audio>
+
+<script>
+(() => {
+  const qs = new URLSearchParams(location.search);
+  const isAuto = qs.get('autostart') === '1';
+  const modeParam = (qs.get('mode') || '').toLowerCase();
+  if (isAuto) document.body.classList.add('autostart');
+  if (qs.get('layout') === 'wide') document.body.classList.add('wide');
+  if (modeParam === 'yt') {
+    const strip = document.getElementById('gift-strip');
+    if (strip) {
+      strip.textContent = '';
+      const prompts = [
+        ['💬 ', 'Pregunta en Chat'],
+        ['👍 ', 'Dale Like'],
+        ['🔔 ', 'Suscríbete'],
+        ['💲 ', 'Super Chat'],
+      ];
+      prompts.forEach(([icon, label]) => {
+        const sp = document.createElement('span');
+        sp.appendChild(document.createTextNode(icon));
+        const b = document.createElement('b');
+        b.textContent = label;
+        sp.appendChild(b);
+        strip.appendChild(sp);
+      });
+    }
+  }
+
+  // Build 24 sleek golden equalizer bars
+  const eqWrap = document.getElementById('voice-eq');
+  const eqBars = [];
+  for (let i = 0; i < 24; i++) {
+    const b = document.createElement('div');
+    b.className = 'eq-bar';
+    eqWrap.appendChild(b);
+    eqBars.push(b);
+  }
+
+  // ── 1. Live Clock & Session Uptime ──
+  let sessionStartMs = Date.now();
+  function updateClocks() {
+    const now = new Date();
+    document.getElementById('clock-now').textContent = `🕒 ${now.toLocaleTimeString('es-ES', { hour12: false })}`;
+    const elSec = Math.max(0, Math.floor((Date.now() - sessionStartMs) / 1000));
+    const hh = Math.floor(elSec / 3600);
+    const mm = String(Math.floor((elSec % 3600) / 60)).padStart(2, '0');
+    const ss = String(elSec % 60).padStart(2, '0');
+    document.getElementById('clock-uptime').textContent = `⏱️ ${hh > 0 ? String(hh).padStart(2,'0') + ':' : ''}${mm}:${ss}`;
+  }
+  setInterval(updateClocks, 1000);
+  updateClocks();
+
+  // ── 2. Dynamic Holographic Visual Portal (Pexels HD Clips/Photos) ──
+  const portal = document.getElementById('topic-portal');
+  const portalVid = document.getElementById('portal-vid');
+  const portalImg = document.getElementById('portal-img');
+  const portalBadge = document.getElementById('portal-badge');
+  let portalTimer = null;
+
+  function showTopicVisual(vis, durationSec) {
+    if (!vis || !vis.url) return;
+    clearTimeout(portalTimer);
+    portalBadge.textContent = `📡 ARCHIVO · ${String(vis.label || 'CIENCIA').toUpperCase()}`;
+    if (vis.kind === 'video') {
+      portalImg.style.display = 'none';
+      portalVid.src = vis.url;
+      portalVid.style.display = 'block';
+      portalVid.play().catch(() => {});
+    } else {
+      portalVid.pause();
+      portalVid.style.display = 'none';
+      portalImg.src = vis.url;
+      portalImg.style.display = 'block';
+    }
+    portal.classList.add('show');
+    const hideMs = Math.max(8000, ((durationSec || 12) + 2) * 1000);
+    portalTimer = setTimeout(() => {
+      portal.classList.remove('show');
+      setTimeout(() => { try { portalVid.pause(); } catch (_) {} }, 500);
+    }, hideMs);
+  }
+
+  // ── 3. 3-State Real Video Controller (IDLE / TALK / POWER) ──
+  const vidIdle = document.getElementById('vid-idle');
+  const vidTalk = document.getElementById('vid-talk');
+  const vidPower = document.getElementById('vid-power');
+  const allVids = [vidIdle, vidTalk, vidPower];
+
+  let speaking = false;
+  let powerActive = false;
+  let powerTimer = null;
+  let activeSpeechId = null;
+  let fallbackDoneTimer = null;
+  let wordSpans = [];
+  let activePollOpts = [];
+
+  function setSubtitleWords(text) {
+    const box = document.getElementById('subtitle-text');
+    box.textContent = '';
+    wordSpans = [];
+    const words = String(text || '').trim().split(/\s+/).filter(Boolean);
+    words.forEach((w, idx) => {
+      const sp = document.createElement('span');
+      sp.className = 'sw';
+      sp.textContent = idx < words.length - 1 ? `${w} ` : w;
+      box.appendChild(sp);
+      wordSpans.push(sp);
+    });
+  }
+
+  function applyVideoState() {
+    if (powerActive) {
+      vidPower.style.opacity = '1';
+      vidTalk.style.opacity = '0';
+      vidIdle.style.opacity = '1';
+    } else if (speaking) {
+      vidPower.style.opacity = '0';
+      vidTalk.play().catch(() => {});
+      vidTalk.style.opacity = '1';
+      vidIdle.style.opacity = '1';
+    } else {
+      vidPower.style.opacity = '0';
+      vidTalk.style.opacity = '0';
+      vidIdle.style.opacity = '1';
+    }
+  }
+
+  function triggerPowerVideo(durationMs) {
+    powerActive = true;
+    try { vidPower.currentTime = 0; } catch (_) {}
+    vidPower.play().catch(() => {});
+    applyVideoState();
+    clearTimeout(powerTimer);
+    powerTimer = setTimeout(() => {
+      powerActive = false;
+      applyVideoState();
+    }, durationMs);
+  }
+
+  allVids.forEach(v => { v.play().catch(() => {}); });
+  applyVideoState();
+
+  // ── 4. Subtle Cosmic Stardust + Voice-Reactive Book Aura Canvas ──
+  const frame = document.getElementById('stage-frame');
+  const canvas = document.getElementById('atmo-fx');
+  const ctx = canvas.getContext('2d');
+  let W = 540, H = 960;
+
+  function resize() {
+    const r = frame.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = Math.max(1, r.width);
+    H = Math.max(1, r.height);
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', resize);
+  resize();
+
+  const motes = Array.from({ length: 95 }, () => ({
+    x: Math.random(), y: Math.random(), r: 0.7 + Math.random() * 1.8,
+    vy: 0.00028 + Math.random() * 0.00085, phase: Math.random() * Math.PI * 2,
+    gold: Math.random() < 0.65, alpha: 0.22 + Math.random() * 0.45,
+  }));
+  let burstParticles = [];
+  let burstPower = 0;
+
+  function spawnCosmicBurst(count, spdScale) {
+    const cx = W * 0.5, cy = H * 0.58;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = (1.1 + Math.random() * 5.2) * spdScale;
+      burstParticles.push({
+        x: cx + (Math.random() - 0.5) * W * 0.14,
+        y: cy + (Math.random() - 0.5) * H * 0.06,
+        vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 1.2,
+        r: 1.0 + Math.random() * 2.5, life: 0.8 + Math.random() * 0.9, maxLife: 1.7,
+        gold: Math.random() < 0.68,
+      });
+    }
+  }
+
+  // ── 5. Audio FFT Engine + Single-Speaker BGM & Ducking ──
+  const audioEl = document.getElementById('voice-player');
+  const bgmEl = document.getElementById('bgm-player');
+  let audioCtx = null, analyser = null, freqData = null, bgmGain = null;
+  let smoothEnergy = 0;
+  let bgmEnabled = true;
+  let bgmVolume = 0.22;
+  let isAudioOwner = true;
+  let lastPlayedSpeechId = null;
+
+  function updateBgmGain(rampSec = 0.45) {
+    if (!audioCtx || !bgmGain) return;
+    const target = (!bgmEnabled || !isAudioOwner) ? 0.0 : (speaking ? bgmVolume * 0.30 : bgmVolume);
+    const now = audioCtx.currentTime;
+    try {
+      bgmGain.gain.cancelScheduledValues(now);
+      bgmGain.gain.setValueAtTime(bgmGain.gain.value, now);
+      bgmGain.gain.linearRampToValueAtTime(target, now + Math.max(0.05, rampSec));
+    } catch (_) { bgmGain.gain.value = target; }
+  }
+
+  function playCosmicBoom(isEpic) {
+    if (!audioCtx || !isAudioOwner) return;
+    try {
+      const now = audioCtx.currentTime;
+      const filter = audioCtx.createBiquadFilter();
+      filter.type = 'lowpass'; filter.frequency.setValueAtTime(220, now);
+      filter.connect(audioCtx.destination);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(isEpic ? 0.42 : 0.28, now + 0.035);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.35);
+      g.connect(filter);
+      const osc1 = audioCtx.createOscillator();
+      osc1.type = 'sine'; osc1.frequency.setValueAtTime(72, now); osc1.frequency.exponentialRampToValueAtTime(26, now + 1.3);
+      osc1.connect(g);
+      osc1.start(now); osc1.stop(now + 1.4);
+    } catch (_) {}
+  }
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) {
+        audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const src = audioCtx.createMediaElementSource(audioEl);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.74;
+        freqData = new Uint8Array(analyser.frequencyBinCount);
+        src.connect(analyser); analyser.connect(audioCtx.destination);
+        const bgmSource = audioCtx.createMediaElementSource(bgmEl);
+        bgmGain = audioCtx.createGain(); bgmGain.gain.value = 0.001;
+        bgmSource.connect(bgmGain); bgmGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    } catch (_) {}
+    bgmEl.play().catch(() => {});
+    updateBgmGain(1.4);
+    if (speaking && audioEl.src && audioEl.paused && isAudioOwner) audioEl.play().catch(() => {});
+    allVids.forEach(v => v.play().catch(() => {}));
+    document.getElementById('audio-unlock').style.display = 'none';
+  }
+  document.getElementById('audio-unlock').addEventListener('click', unlockAudio);
+  if (isAuto) setTimeout(unlockAudio, 120);
+
+  function sampleAudio() {
+    if (!analyser || !freqData || audioEl.paused) { smoothEnergy *= 0.88; return; }
+    analyser.getByteFrequencyData(freqData);
+    let sum = 0; for (let i = 2; i < 40; i++) sum += freqData[i];
+    smoothEnergy += (Math.min(1.0, (sum / 38) / 138) - smoothEnergy) * 0.3;
+  }
+
+  function triggerGiftVisual(tier) {
+    const flash = document.getElementById('flash');
+    if (tier === 'legendary') {
+      burstPower = 1.65; spawnCosmicBurst(380, 1.5); triggerPowerVideo(7500);
+      playCosmicBoom(true); setTimeout(() => playCosmicBoom(true), 480);
+      flash.style.opacity = '0.96'; setTimeout(() => (flash.style.opacity = '0'), 360);
+    } else if (tier === 'epic') {
+      burstPower = 1.3; spawnCosmicBurst(220, 1.25); triggerPowerVideo(5200);
+      playCosmicBoom(true); flash.style.opacity = '0.82'; setTimeout(() => (flash.style.opacity = '0'), 280);
+    } else if (tier === 'medium') {
+      burstPower = 0.85; spawnCosmicBurst(120, 0.9); triggerPowerVideo(3600);
+      playCosmicBoom(false); flash.style.opacity = '0.45'; setTimeout(() => (flash.style.opacity = '0'), 220);
+    } else {
+      burstPower = Math.max(burstPower, 0.42); spawnCosmicBurst(50, 0.65);
+    }
+  }
+
+  // ── 6. 60fps Atmosphere + 24-Bar Equalizer + Karaoke Word Sync ──
+  const t0 = performance.now();
+  let lastT = t0;
+  function render(now) {
+    requestAnimationFrame(render);
+    const t = (now - t0) / 1000;
+    const dt = Math.min(0.05, (now - lastT) / 1000);
+    lastT = now;
+    sampleAudio();
+    const energy = smoothEnergy;
+    burstPower = Math.max(0, burstPower - dt * 0.48);
+
+    for (let i = 0; i < eqBars.length; i++) {
+      let h = 2, op = 0.28;
+      if (speaking && freqData && !audioEl.paused) {
+        const idx = 2 + Math.abs(i - 11.5) * 2 | 0;
+        const v = (freqData[idx] || 0) / 255;
+        h = 2 + Math.round(v * 12); op = 0.42 + v * 0.58;
+      }
+      eqBars[i].style.height = `${h}px`; eqBars[i].style.opacity = op.toFixed(2);
+    }
+
+    if (wordSpans.length && speaking && audioEl.duration > 0 && !audioEl.paused) {
+      const frac = Math.min(1, audioEl.currentTime / audioEl.duration);
+      const litCount = Math.min(wordSpans.length, Math.ceil(frac * (wordSpans.length + 0.6)));
+      for (let i = 0; i < wordSpans.length; i++) wordSpans[i].classList.toggle('lit', i < litCount);
+    }
+
+    ctx.clearRect(0, 0, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const bx = W * 0.5, by = H * 0.59, br = W * (0.18 + energy * 0.08 + burstPower * 0.14);
+    const ba = Math.min(0.42, 0.06 + energy * 0.22 + burstPower * 0.24);
+    const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
+    bg.addColorStop(0, `rgba(255, 224, 138, ${ba})`);
+    bg.addColorStop(0.55, `rgba(147, 197, 253, ${ba * 0.35})`);
+    bg.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+
+    const speedBoost = 1 + energy * 1.4 + burstPower * 2.8;
+    for (const m of motes) {
+      m.y -= m.vy * speedBoost; m.x += Math.sin(t * 0.8 + m.phase) * 0.00028;
+      if (m.y < -0.02) { m.y = 1.03; m.x = Math.random(); }
+      const tw = 0.55 + 0.45 * Math.sin(t * 3.1 + m.phase);
+      const al = Math.min(0.95, m.alpha * tw * (0.8 + energy * 0.5 + burstPower * 0.5));
+      ctx.fillStyle = m.gold ? `rgba(255, 224, 148, ${al})` : `rgba(186, 220, 255, ${al * 0.85})`;
+      ctx.beginPath(); ctx.arc(m.x * W, m.y * H, m.r, 0, Math.PI * 2); ctx.fill();
+    }
+    for (let i = burstParticles.length - 1; i >= 0; i--) {
+      const p = burstParticles[i]; p.life -= dt;
+      if (p.life <= 0) { burstParticles.splice(i, 1); continue; }
+      p.x += p.vx; p.y += p.vy; p.vx *= 0.968; p.vy *= 0.968;
+      const a = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.gold ? `rgba(255, 226, 146, ${a})` : `rgba(175, 218, 255, ${a})`;
+      ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.45 + a * 0.7), 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
+  requestAnimationFrame(render);
+
+  // ── 7. Poll Vote Bar Renderer (100% XSS-safe) ──
+  function renderPollOptions(opts, votes) {
+    const optsDiv = document.getElementById('ch-opts');
+    optsDiv.textContent = '';
+    const v = votes || { a: 0, b: 0, c: 0 };
+    const total = (v.a || 0) + (v.b || 0) + (v.c || 0);
+    (opts || []).forEach((o, idx) => {
+      const key = String.fromCharCode(97 + idx);
+      const cnt = v[key] || 0;
+      const pct = total > 0 ? Math.round((cnt / total) * 100) : 0;
+      const box = document.createElement('div'); box.className = 'ch-opt';
+      const fill = document.createElement('div'); fill.className = 'ch-vote-fill'; fill.style.width = `${pct}%`;
+      const txt = document.createElement('div'); txt.className = 'ch-opt-txt'; txt.textContent = String(o);
+      box.appendChild(fill); box.appendChild(txt);
+      if (total > 0) {
+        const st = document.createElement('div'); st.className = 'ch-opt-stat'; st.textContent = `${pct}% (${cnt})`;
+        box.appendChild(st);
+      }
+      optsDiv.appendChild(box);
+    });
+  }
+
+  function renderWhispers(items) {
+    const wrap = document.getElementById('chat-whispers');
+    wrap.textContent = '';
+    (items || []).slice(-2).forEach(it => {
+      const pill = document.createElement('div'); pill.className = 'whisper-pill';
+      const b = document.createElement('b');
+      const plat = it.platform ? `[${it.platform}] ` : '';
+      b.textContent = `${plat}${it.user}: `;
+      pill.appendChild(b);
+      pill.appendChild(document.createTextNode(String(it.text || '')));
+      wrap.appendChild(pill);
+    });
+  }
+
+  function stopCurrentSpeech() {
+    clearTimeout(fallbackDoneTimer);
+    try { audioEl.pause(); audioEl.currentTime = 0; } catch (_) {}
+    speaking = false; activeSpeechId = null;
+    applyVideoState(); updateBgmGain(0.6);
+  }
+
+  // ── 8. WebSocket Real-Time Bridge ──
+  const wsProto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+  let ws = null, chTimer = null, giftBannerTimer = null;
+
+  function connectWS() {
+    if (ws && (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING)) return;
+    const role = isAuto ? 'stage_primary' : 'stage';
+    ws = new WebSocket(`${wsProto}//${location.host}/ws?role=${role}`);
+    ws.onclose = () => { ws = null; setTimeout(connectWS, 1500); };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'state') {
+        if (typeof msg.session_started_at === 'number') sessionStartMs = msg.session_started_at * 1000;
+        if (typeof msg.is_audio_owner === 'boolean') isAudioOwner = msg.is_audio_owner;
+        if (typeof msg.bgm_enabled === 'boolean') bgmEnabled = msg.bgm_enabled;
+        if (typeof msg.bgm_volume === 'number') bgmVolume = Math.max(0, Math.min(1, msg.bgm_volume));
+        updateBgmGain(0.35);
+
+        const anyLive = Boolean(msg.tiktok_connected || msg.youtube_connected);
+        const dot = document.getElementById('live-dot');
+        dot.style.background = anyLive ? '#00e676' : '#ff3b4d';
+        dot.style.boxShadow = anyLive ? '0 0 14px #00e676' : '0 0 12px #ff3b4d';
+        document.getElementById('pill-tt').classList.toggle('on', Boolean(msg.tiktok_connected));
+        document.getElementById('pill-yt').classList.toggle('on', Boolean(msg.youtube_connected));
+
+        const vp = document.getElementById('viewer-pill');
+        if ((msg.viewer_count || 0) > 0) { vp.textContent = `👁️ ${msg.viewer_count}`; vp.style.display = 'block'; }
+        else { vp.style.display = 'none'; }
+
+        const wall = msg.elite_wall || [];
+        const ticker = document.getElementById('elite-ticker');
+        if (wall.length) { ticker.style.display = 'flex'; document.getElementById('elite-names').textContent = wall.join('  •  '); }
+
+        const g = msg.goal; const gb = document.getElementById('goal-bar');
+        if (g && g.target > 0) {
+          gb.style.display = 'flex';
+          document.getElementById('goal-title').textContent = `🎯 ${g.title}`;
+          document.getElementById('goal-count').textContent = `${g.current}/${g.target}`;
+          document.getElementById('goal-fill').style.width = `${Math.min(100, Math.round((g.current / g.target) * 100))}%`;
+        } else { gb.style.display = 'none'; }
+
+        if (activePollOpts.length && document.getElementById('challenge-card').classList.contains('show')) {
+          renderPollOptions(activePollOpts, msg.poll_votes);
+        }
+        renderWhispers(msg.recent_chat);
+      } else if (msg.type === 'challenge_close') {
+        clearTimeout(chTimer); activePollOpts = [];
+        document.getElementById('challenge-card').classList.remove('show');
+      } else if (msg.type === 'stop_speech') {
+        stopCurrentSpeech();
+      } else if (msg.type === 'gift_fx') {
+        triggerGiftVisual(msg.tier);
+        const gb = document.getElementById('gift-banner');
+        gb.classList.toggle('legendary', msg.tier === 'legendary');
+        document.getElementById('gb-tier').textContent =
+          msg.tier === 'legendary' ? '⚡ SUPERNOVA LEGENDARIA · CORONA ÉLITE' :
+          msg.tier === 'epic' ? '🌌 TORMENTA ÉPICA · NUEVO MIEMBRO ÉLITE' :
+          msg.tier === 'medium' ? '🎩 TRIBUTO PRIORITARIO' : '🌹 TRIBUTO RECIBIDO';
+        document.getElementById('gb-main').textContent = `${msg.user} — ${msg.gift}${msg.count > 1 ? ' x' + msg.count : ''}`;
+        gb.classList.add('show');
+        clearTimeout(giftBannerTimer);
+        giftBannerTimer = setTimeout(() => gb.classList.remove('show'), msg.tier === 'legendary' ? 6800 : 4500);
+      } else if (msg.type === 'challenge') {
+        triggerPowerVideo(3600);
+        const cc = document.getElementById('challenge-card');
+        document.getElementById('ch-head').textContent = `⚡ ${msg.headline}`;
+        activePollOpts = msg.options || [];
+        renderPollOptions(activePollOpts, { a: 0, b: 0, c: 0 });
+        cc.classList.add('show');
+        const fill = document.getElementById('ch-bar-fill');
+        fill.style.transition = 'none'; fill.style.width = '100%';
+        const secs = msg.seconds || 55;
+        setTimeout(() => { fill.style.transition = `width ${secs}s linear`; fill.style.width = '0%'; }, 80);
+        clearTimeout(chTimer);
+        chTimer = setTimeout(() => { activePollOpts = []; cc.classList.remove('show'); }, secs * 1000);
+      } else if (msg.type === 'speak') {
+        if (msg.speech_id && msg.speech_id === lastPlayedSpeechId) return;
+        lastPlayedSpeechId = msg.speech_id || null;
+        clearTimeout(fallbackDoneTimer);
+        try { audioEl.pause(); audioEl.currentTime = 0; } catch (_) {}
+        activeSpeechId = msg.speech_id || null;
+        const qp = document.getElementById('question-pill');
+        if (msg.user && msg.prompt) {
+          const ptag = msg.platform ? `[${msg.platform}] ` : '';
+          qp.textContent = `💬 ${ptag}${msg.user}: ${String(msg.prompt).slice(0, 72)}`;
+          qp.classList.add('show');
+        } else { qp.classList.remove('show'); }
+        setSubtitleWords(msg.text);
+        if (msg.visual) showTopicVisual(msg.visual, msg.duration_sec || 12);
+        speaking = true; applyVideoState(); updateBgmGain(0.42);
+        const shouldPlay = (msg.play_audio !== false) && isAudioOwner;
+        if (shouldPlay) {
+          audioEl.src = msg.audio_url;
+          audioEl.play().catch(() => {
+            fallbackDoneTimer = setTimeout(notifyDone, ((msg.duration_sec || msg.duration_est || 6) * 1000));
+          });
+        } else {
+          fallbackDoneTimer = setTimeout(() => { speaking = false; applyVideoState(); }, ((msg.duration_sec || msg.duration_est || 6) * 1000));
+        }
+      }
+    };
+  }
+
+  function notifyDone() {
+    if (!speaking && !activeSpeechId) return;
+    clearTimeout(fallbackDoneTimer);
+    const sid = activeSpeechId;
+    speaking = false; activeSpeechId = null;
+    applyVideoState(); updateBgmGain(1.15);
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ type: 'speech_done', speech_id: sid }));
+  }
+  audioEl.addEventListener('ended', notifyDone);
+  audioEl.addEventListener('error', notifyDone);
+  connectWS();
+})();
+</script>
+</body>
+</html>
