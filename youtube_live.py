@@ -257,7 +257,7 @@ class YouTubeLiveListener:
                     req_kw["pageToken"] = page_token
                 resp = await asyncio.to_thread(lambda: yt.liveChatMessages().list(**req_kw).execute())
                 page_token = resp.get("nextPageToken")
-                wait_ms = max(4000, int(resp.get("pollingIntervalMillis") or 5000))
+                wait_ms = max(3000, int(resp.get("pollingIntervalMillis") or 3500))
                 if not first_pass:
                     for it in (resp.get("items") or []):
                         sn = it.get("snippet") or {}

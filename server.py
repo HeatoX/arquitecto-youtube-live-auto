@@ -76,6 +76,7 @@ _tiktok_client: Any = None
 _yt_listener: Optional[YouTubeLiveListener] = None
 _speech_done_event = asyncio.Event()
 _halt_epoch: int = 0
+_inflight_user_preps: Set[str] = set()
 
 
 async def _halt_all_activity(reason: str) -> int:
@@ -85,7 +86,10 @@ async def _halt_all_activity(reason: str) -> int:
     cleared = 0
     while not _queue.empty():
         try:
-            _queue.get_nowait()
+            _, _, item = _queue.get_nowait()
+            pt = item.get("prep_task")
+            if pt and not pt.done():
+                pt.cancel()
             _queue.task_done()
             cleared += 1
         except asyncio.QueueEmpty:
@@ -309,6 +313,60 @@ async def _enqueue(priority: int, item: Dict[str, Any]) -> bool:
     return True
 
 
+async def _prepare_chat_response(user: str, comment: str, platform: str) -> Optional[Dict[str, Any]]:
+    """Pre-genera respuesta Gemini + voz Thanos + visual Pexels en paralelo mientras termina la frase actual."""
+    my_epoch = _halt_epoch
+    u_key = f"{platform}:{user.lower()}"
+    _inflight_user_preps.add(u_key)
+    vis_task = None
+    out_mp3: Optional[Path] = None
+    try:
+        reply = await asyncio.to_thread(brain.reply_to_chat, user, comment, STATE["active_topic"])
+        if my_epoch != _halt_epoch:
+            return None
+        fname = f"arch_{int(time.time() * 1000)}_{next(_seq)}.mp3"
+        out_mp3 = AUDIO_DIR / fname
+        vis_task = asyncio.create_task(asyncio.to_thread(fetch_topic_visual, f"{comment} {reply}", comment))
+        _, real_sec = await synthesize_architect_voice(reply, out_mp3)
+        _cleanup_old_audio()
+        if my_epoch != _halt_epoch:
+            if vis_task and not vis_task.done():
+                vis_task.cancel()
+            out_mp3.unlink(missing_ok=True)
+            return None
+        visual = None
+        try:
+            visual = await asyncio.wait_for(vis_task, timeout=1.5)
+        except Exception:
+            visual = None
+        if my_epoch != _halt_epoch:
+            out_mp3.unlink(missing_ok=True)
+            return None
+        return {
+            "reply": reply,
+            "fname": fname,
+            "out_mp3": out_mp3,
+            "real_sec": real_sec,
+            "visual": visual,
+            "epoch": my_epoch,
+        }
+    except asyncio.CancelledError:
+        if vis_task and not vis_task.done():
+            vis_task.cancel()
+        if out_mp3 and out_mp3.is_file():
+            out_mp3.unlink(missing_ok=True)
+        return None
+    except Exception as exc:
+        logger.debug("Pre-síntesis chat aviso: %s", str(exc)[:90])
+        if vis_task and not vis_task.done():
+            vis_task.cancel()
+        if out_mp3 and out_mp3.is_file():
+            out_mp3.unlink(missing_ok=True)
+        return None
+    finally:
+        _inflight_user_preps.discard(u_key)
+
+
 async def _execute_speak(
     text: str,
     user: str = "",
@@ -316,44 +374,57 @@ async def _execute_speak(
     mood: str = "normal",
     platform: str = "",
     fetch_visual: bool = True,
+    precomputed: Optional[Dict[str, Any]] = None,
 ) -> None:
     speech_id = f"sp_{int(time.time() * 1000)}_{next(_seq)}"
-    fname = f"arch_{int(time.time() * 1000)}.mp3"
-    out_mp3 = AUDIO_DIR / fname
     my_epoch = _halt_epoch
 
-    # Fetch dynamic science/cosmos HD visual IN PARALLEL with voice synthesis (never slows speech!)
-    vis_task = None
-    if fetch_visual:
-        vis_task = asyncio.create_task(asyncio.to_thread(fetch_topic_visual, f"{prompt} {text}", prompt))
+    if (
+        precomputed
+        and precomputed.get("epoch") == _halt_epoch
+        and precomputed.get("out_mp3")
+        and Path(precomputed["out_mp3"]).is_file()
+    ):
+        fname = str(precomputed["fname"])
+        out_mp3 = Path(precomputed["out_mp3"])
+        real_sec = float(precomputed["real_sec"])
+        visual = precomputed.get("visual")
+    else:
+        fname = f"arch_{int(time.time() * 1000)}_{next(_seq)}.mp3"
+        out_mp3 = AUDIO_DIR / fname
 
-    try:
-        _, real_sec = await synthesize_architect_voice(text, out_mp3)
-        _cleanup_old_audio()
-    except Exception as exc:
-        logger.error("Error sintetizando voz: %s", exc)
-        _add_log("error", f"Voz falló: {str(exc)[:80]}")
-        if vis_task and not vis_task.done():
-            vis_task.cancel()
-        await _broadcast_state()
-        return
+        # Fetch dynamic science/cosmos HD visual IN PARALLEL with voice synthesis (never slows speech!)
+        vis_task = None
+        if fetch_visual:
+            vis_task = asyncio.create_task(asyncio.to_thread(fetch_topic_visual, f"{prompt} {text}", prompt))
 
-    if my_epoch != _halt_epoch:
-        if vis_task and not vis_task.done():
-            vis_task.cancel()
-        out_mp3.unlink(missing_ok=True)
-        return
-
-    visual = None
-    if vis_task is not None:
         try:
-            visual = await asyncio.wait_for(vis_task, timeout=1.5)
-        except Exception:
-            visual = None
+            _, real_sec = await synthesize_architect_voice(text, out_mp3)
+            _cleanup_old_audio()
+        except Exception as exc:
+            logger.error("Error sintetizando voz: %s", exc)
+            _add_log("error", f"Voz falló: {str(exc)[:80]}")
+            if vis_task and not vis_task.done():
+                vis_task.cancel()
+            await _broadcast_state()
+            return
 
-    if my_epoch != _halt_epoch:
-        out_mp3.unlink(missing_ok=True)
-        return
+        if my_epoch != _halt_epoch:
+            if vis_task and not vis_task.done():
+                vis_task.cancel()
+            out_mp3.unlink(missing_ok=True)
+            return
+
+        visual = None
+        if vis_task is not None:
+            try:
+                visual = await asyncio.wait_for(vis_task, timeout=1.5)
+            except Exception:
+                visual = None
+
+        if my_epoch != _halt_epoch:
+            out_mp3.unlink(missing_ok=True)
+            return
 
     STATE["is_speaking"] = True
     STATE["active_speech_id"] = speech_id
@@ -463,8 +534,19 @@ async def _handle_incoming_comment(user: str, comment: str, platform: str = "TT"
         return
     _user_last_chat[u_key] = now
 
-    queued = await _enqueue(1, {"kind": "chat", "user": user, "comment": comment, "platform": platform})
+    chat_item: Dict[str, Any] = {"kind": "chat", "user": user, "comment": comment, "platform": platform}
+    if (
+        not is_trivia_hit
+        and _queue.qsize() <= 3
+        and u_key not in _inflight_user_preps
+        and STATE["is_speaking"]
+    ):
+        chat_item["prep_task"] = asyncio.create_task(_prepare_chat_response(user, comment, platform))
+    queued = await _enqueue(1, chat_item)
     if not queued:
+        pt = chat_item.get("prep_task")
+        if pt and not pt.done():
+            pt.cancel()
         _add_log("system", "Cola llena — mensaje mostrado en susurros")
     await _broadcast_state()
 
@@ -476,22 +558,37 @@ async def _worker_loop() -> None:
             kind = item.get("kind")
             platform = item.get("platform", "")
             if kind == "chat" and (time.time() - float(item.get("queued_at", time.time()))) > STALE_CHAT_SEC:
+                pt = item.get("prep_task")
+                if pt and not pt.done():
+                    pt.cancel()
                 logger.debug("Chat expirado omitido: %s", item.get("user"))
                 continue
 
             if kind == "chat":
                 user, comment = item["user"], item["comment"]
+                pt = item.get("prep_task")
                 trivia = STATE.get("active_challenge")
                 if trivia and trivia.get("expires_at", 0) > time.time():
                     win = await asyncio.to_thread(brain.evaluate_trivia_answer, user, comment, trivia)
                     if win:
+                        if pt and not pt.done():
+                            pt.cancel()
                         STATE["active_challenge"] = None
                         await _broadcast({"type": "challenge_close"})
                         await _broadcast({"type": "gift_fx", "user": user, "gift": "RESPUESTA CORRECTA", "count": 1, "tier": "medium"})
                         await _execute_speak(win, user=user, prompt=comment, mood="trivia", platform=platform, fetch_visual=False)
                         continue
-                reply = await asyncio.to_thread(brain.reply_to_chat, user, comment, STATE["active_topic"])
-                await _execute_speak(reply, user=user, prompt=comment, mood="normal", platform=platform, fetch_visual=True)
+                pre = None
+                if pt is not None:
+                    try:
+                        pre = await pt
+                    except Exception:
+                        pre = None
+                if pre and pre.get("epoch") == _halt_epoch and pre.get("out_mp3") and Path(pre["out_mp3"]).is_file():
+                    await _execute_speak(pre["reply"], user=user, prompt=comment, mood="normal", platform=platform, fetch_visual=False, precomputed=pre)
+                else:
+                    reply = await asyncio.to_thread(brain.reply_to_chat, user, comment, STATE["active_topic"])
+                    await _execute_speak(reply, user=user, prompt=comment, mood="normal", platform=platform, fetch_visual=True)
 
             elif kind == "gift":
                 user = item["user"]
@@ -1046,7 +1143,15 @@ async def sim_chat(body: ChatIn):
     _push_recent_chat(body.user, body.comment, platform=plat)
     _record_poll_vote(body.user, body.comment, plat)
     _add_log("chat", f"[{plat}] {body.user}: {body.comment}")
-    queued = await _enqueue(1, {"kind": "chat", "user": body.user, "comment": body.comment, "platform": plat})
+    u_key = f"{plat}:{body.user.lower()}"
+    chat_item: Dict[str, Any] = {"kind": "chat", "user": body.user, "comment": body.comment, "platform": plat}
+    if _queue.qsize() <= 3 and u_key not in _inflight_user_preps and STATE["is_speaking"]:
+        chat_item["prep_task"] = asyncio.create_task(_prepare_chat_response(body.user, body.comment, plat))
+    queued = await _enqueue(1, chat_item)
+    if not queued:
+        pt = chat_item.get("prep_task")
+        if pt and not pt.done():
+            pt.cancel()
     await _broadcast_state()
     return {"ok": True, "queued": queued, "queue_size": _queue.qsize(), "poll_votes": STATE["poll_votes"]}
 
