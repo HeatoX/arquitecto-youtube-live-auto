@@ -278,7 +278,13 @@ def main() -> int:
             return 1
         log(f"Servidor listo: {health}")
 
-        # 4. Chrome kiosk
+        # 4. Chrome kiosk (sin popup de Google Translate)
+        chrome_profile = Path("/tmp/arch_chrome_profile/Default")
+        chrome_profile.mkdir(parents=True, exist_ok=True)
+        (chrome_profile / "Preferences").write_text(
+            json.dumps({"translate": {"enabled": False}, "intl": {"accept_languages": "es-419,es"}}),
+            encoding="utf-8",
+        )
         chrome_bin = find_chrome()
         stage_url = f"{SERVER_URL}/?autostart=1&mode=yt"
         log(f"Iniciando navegador ({chrome_bin}) -> {stage_url}")
@@ -297,7 +303,9 @@ def main() -> int:
                 "--disable-infobars",
                 "--no-first-run",
                 "--disable-session-crashed-bubble",
-                "--disable-features=TranslateUI",
+                "--user-data-dir=/tmp/arch_chrome_profile",
+                "--lang=es-419",
+                "--disable-features=Translate,TranslateUI",
                 stage_url,
             ],
             env=env,

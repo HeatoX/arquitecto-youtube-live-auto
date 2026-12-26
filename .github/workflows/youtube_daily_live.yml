@@ -57,6 +57,7 @@ jobs:
 
       - name: Run El Arquitecto YouTube LIVE
         env:
+          TZ: America/Caracas
           YOUTUBE_STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
           GEMINI_API_KEYS_JSON: ${{ secrets.GEMINI_API_KEYS_JSON }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
