@@ -157,6 +157,26 @@ def test_11_xss_and_notranslate() -> None:
     record(11, "XSS zero-innerHTML + notranslate + reply badge", ok, f"xss={xss_ok} notranslate={nt_ok} reply_badge={rh_ok}")
 
 
+def test_12_viral_mystery_persona() -> None:
+    from architect_brain import ArchitectBrain
+    b = ArchitectBrain()
+    q_who = b.reply_to_chat("Carlos", "¿quién eres?", "Modo Omnisciente")
+    q_ant = b.reply_to_chat("Ramon", "¿qué hay en la Antártida?", "Modo Omnisciente")
+    q_flat = b.reply_to_chat("Sofía", "¿el planeta es plano?", "Modo Omnisciente")
+
+    broken_words = ("soy una ia", "soy un bot", "modelo de lenguaje", "inteligencia artificial entrenada", "soy un programa", "asistente virtual")
+    who_ok = (not any(w in q_who.lower() for w in broken_words)) and ("?" in q_who)
+    ant_ok = ("?" in q_ant) and len(q_ant.split()) >= 15
+    flat_ok = ("?" in q_flat) and ("eso es falso" not in q_flat.lower()) and len(q_flat.split()) >= 15
+    ok = who_ok and ant_ok and flat_ok
+    record(
+        12,
+        "Viral mystery persona (who/Antarctica/flat Earth)",
+        ok,
+        f"who_ok={who_ok} ant_ok={ant_ok} flat_ok={flat_ok}\n  WHO: {q_who}\n  ANT: {q_ant}\n  FLAT: {q_flat}",
+    )
+
+
 def main() -> int:
     tests = [
         test_01_compile,
@@ -170,6 +190,7 @@ def main() -> int:
         test_09_thanos_voice,
         test_10_youtube_oauth_strict,
         test_11_xss_and_notranslate,
+        test_12_viral_mystery_persona,
     ]
     for fn in tests:
         try:
