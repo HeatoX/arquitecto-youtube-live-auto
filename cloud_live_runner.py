@@ -312,9 +312,9 @@ def main() -> int:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.DEVNULL,
         )
-        health_ws = wait_for_health(timeout_s=15.0, min_clients=1)
+        health_ws = wait_for_health(timeout_s=45.0, min_clients=1)
         if not health_ws:
-            log("ERROR: el navegador no se conectó al WebSocket del escenario en 15s.")
+            log("ERROR: el navegador no se conectó al WebSocket del escenario en 45s.")
             return 1
         log(f"Escenario conectado (clients={health_ws.get('clients')}). Estabilizando 3s...")
         time.sleep(3.0)

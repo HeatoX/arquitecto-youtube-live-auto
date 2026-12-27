@@ -2,8 +2,8 @@ name: El Arquitecto — YouTube LIVE Diario (1h)
 
 on:
   schedule:
-    # 00:00 UTC = 8:00 PM UTC-4 (diario, 1 hora)
-    - cron: '0 0 * * *'
+    # 23:53 UTC = 7:53 PM UTC-4 (minuto fuera de pico para evitar retrasos de GitHub Actions a las 00:00 UTC)
+    - cron: '53 23 * * *'
   workflow_dispatch:
     inputs:
       duration_minutes:
