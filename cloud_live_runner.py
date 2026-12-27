@@ -26,6 +26,8 @@ from typing import Dict, List, Optional
 
 import requests
 
+from youtube_live import complete_broadcast, create_and_bind_broadcast
+
 ROOT = Path(__file__).resolve().parent
 DISPLAY_NUM = ":99"
 SINK_NAME = "arch_sink"
@@ -237,6 +239,7 @@ def main() -> int:
     uvicorn_proc: Optional[subprocess.Popen] = None
     chrome_proc: Optional[subprocess.Popen] = None
     ffmpeg_proc: Optional[subprocess.Popen] = None
+    created_vid: Optional[str] = None
     stopping = False
 
     def handle_sig(_signum, _frame):
@@ -340,6 +343,14 @@ def main() -> int:
             safe_post("/api/director/config", {"active_topic": args.topic.strip()})
             log(f"Tema inicial aplicado: {args.topic.strip()}")
 
+        # 4.9 Auto-crear (o reutilizar) emisión pública de YouTube con ultraLow + autoStart + autoStop
+        if not args.dry_run:
+            created_vid = create_and_bind_broadcast()
+            if created_vid:
+                log(f"EMISIÓN AUTO-CREADA Y VINCULADA: https://www.youtube.com/watch?v={created_vid}")
+            else:
+                log("Aviso: no se pudo auto-crear emisión via API; usando señal RTMP existente.")
+
         # 5. FFmpeg capture (MP4 in dry-run, RTMP YouTube in live mode)
         ff_cmd = build_ffmpeg_cmd(stream_key, args.dry_run)
         log("Iniciando FFmpeg (" + ("DRY-RUN MP4 25s" if args.dry_run else f"RTMP YouTube -> {args.target}") + ")...")
@@ -355,11 +366,12 @@ def main() -> int:
             "mood": "normal",
         }
         if not args.dry_run:
+            chat_target = created_vid or args.target
             log("Esperando 8s a que YouTube ingiera el stream antes de apertura y chat...")
             time.sleep(8.0)
             safe_post("/api/director/say", opening_payload)
-            safe_post("/api/youtube/connect", {"target": args.target})
-            log(f"Apertura y conexión de chat enviadas a YouTube: {args.target}")
+            safe_post("/api/youtube/connect", {"target": chat_target})
+            log(f"Apertura y conexión de chat enviadas a YouTube: {chat_target}")
         else:
             safe_post("/api/director/say", opening_payload)
             log("DRY-RUN: verificando grabación de 25s con voz y música...")
@@ -465,6 +477,10 @@ def main() -> int:
         return 0
     finally:
         stop_proc(ffmpeg_proc, "ffmpeg", sig=signal.SIGINT, wait_s=6.0)
+        if created_vid and not args.dry_run:
+            time.sleep(2.0)
+            complete_broadcast(created_vid)
+            log(f"Emisión cerrada en YouTube API: {created_vid}")
         stop_proc(chrome_proc, "chrome")
         stop_proc(uvicorn_proc, "uvicorn")
         stop_proc(xvfb_proc, "xvfb")

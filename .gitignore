@@ -7,4 +7,5 @@ __pycache__/
 .env
 api_keys.json
 youtube_token.json
+youtube_live_token.json
 dry_run_test.mp4

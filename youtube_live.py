@@ -9,9 +9,11 @@ Soporta:
 from __future__ import annotations
 
 import asyncio
+import datetime
 import json
 import logging
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -21,23 +23,39 @@ import requests
 
 logger = logging.getLogger("Arquitecto.YouTubeLive")
 
+ROOT = Path(__file__).resolve().parent
+LOCAL_LIVE_TOKEN_PATH = ROOT / "youtube_live_token.json"
 YT_TOKEN_PATH = Path(
     r"C:\Users\PABLO\Desktop\IMPERIO_AUTOMATIZADO\01_YOUTUBE_PROYECTO_1_ES\01_Monopolio_Cero\brain\youtube_token.json"
 )
 _VID_RE = re.compile(r"(?:v=|youtu\.be/|youtube\.com/live/|youtube\.com/shorts/)([A-Za-z0-9_-]{11})")
 _RAW_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
 
+LIVE_TITLES = (
+    "El Arquitecto EN VIVO • Pregunta sobre Antártida, Universo y Secretos",
+    "El Arquitecto EN VIVO • ¿Simulación, Alienígenas o Historia Oculta? Pregunta",
+    "El Arquitecto EN VIVO • El Archivo Cósmico Está Abierto (Chat Interactivo)",
+    "El Arquitecto EN VIVO • Misterios Prohibidos del Planeta y el Cosmos",
+)
+LIVE_DESCRIPTION = (
+    "El Archivo Cósmico está abierto en directo. Escribe tu pregunta en el chat sobre la Antártida, "
+    "el universo, la simulación, civilizaciones perdidas, ciencia de frontera o misterios ocultos "
+    "y El Arquitecto te responde en vivo.\n\n"
+    "Emisión diaria automática • Contenido interactivo generado con IA."
+)
+
 
 def _load_yt_service():
     env_tok = os.getenv("YOUTUBE_TOKEN_JSON", "").strip()
-    if not env_tok and not YT_TOKEN_PATH.is_file():
+    token_file = LOCAL_LIVE_TOKEN_PATH if LOCAL_LIVE_TOKEN_PATH.is_file() else YT_TOKEN_PATH
+    if not env_tok and not token_file.is_file():
         return None
     try:
         from google.auth.transport.requests import Request
         from google.oauth2.credentials import Credentials
         from googleapiclient.discovery import build
 
-        info = json.loads(env_tok) if env_tok else json.loads(YT_TOKEN_PATH.read_text(encoding="utf-8"))
+        info = json.loads(env_tok) if env_tok else json.loads(token_file.read_text(encoding="utf-8"))
         creds = Credentials.from_authorized_user_info(info)
         if creds.expired and creds.refresh_token:
             creds.refresh(Request())
@@ -45,6 +63,80 @@ def _load_yt_service():
     except Exception as exc:
         logger.warning("No se pudo inicializar YouTube OAuth: %s", str(exc)[:100])
         return None
+
+
+def create_and_bind_broadcast(title: str = "") -> Optional[str]:
+    """Crea (o reutiliza) una emisión pública con autoStart, autoStop y latencia ultraLow vinculada al stream por defecto."""
+    yt = _load_yt_service()
+    if yt is None:
+        logger.warning("create_and_bind_broadcast: OAuth YouTube no disponible.")
+        return None
+    try:
+        # Reutilizar si ya hay un broadcast 'ready' con autoStart y stream vinculado
+        up = yt.liveBroadcasts().list(part="id,status,contentDetails", broadcastStatus="upcoming").execute()
+        for item in (up.get("items") or []):
+            st = item.get("status") or {}
+            cd = item.get("contentDetails") or {}
+            if st.get("lifeCycleStatus") == "ready" and cd.get("enableAutoStart") and cd.get("boundStreamId"):
+                bid = str(item["id"])
+                logger.info("Reutilizando emisión lista existente: https://www.youtube.com/watch?v=%s", bid)
+                return bid
+
+        # Localizar stream persistente (Default stream key)
+        streams_res = yt.liveStreams().list(part="id,snippet", mine=True).execute()
+        streams = streams_res.get("items") or []
+        if not streams:
+            logger.error("create_and_bind_broadcast: no se encontró ningún liveStream en el canal.")
+            return None
+        chosen = next(
+            (s for s in streams if "default stream key" in str((s.get("snippet") or {}).get("title") or "").lower()),
+            streams[0],
+        )
+        stream_id = str(chosen["id"])
+
+        chosen_title = (title or "").strip() or random.choice(LIVE_TITLES)
+        start_iso = (datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(seconds=15)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        body = {
+            "snippet": {
+                "title": chosen_title[:100],
+                "description": LIVE_DESCRIPTION,
+                "scheduledStartTime": start_iso,
+            },
+            "status": {
+                "privacyStatus": "public",
+                "selfDeclaredMadeForKids": False,
+            },
+            "contentDetails": {
+                "enableAutoStart": True,
+                "enableAutoStop": True,
+                "enableDvr": True,
+                "enableEmbed": True,
+                "recordFromStart": True,
+                "latencyPreference": "ultraLow",
+            },
+        }
+        created = yt.liveBroadcasts().insert(part="snippet,status,contentDetails", body=body).execute()
+        bid = str(created["id"])
+        yt.liveBroadcasts().bind(part="id,contentDetails", id=bid, streamId=stream_id).execute()
+        logger.info("Emisión pública creada y vinculada (ultraLow + autoStart): https://www.youtube.com/watch?v=%s", bid)
+        return bid
+    except Exception as exc:
+        logger.error("create_and_bind_broadcast falló: %s", str(exc)[:220])
+        return None
+
+
+def complete_broadcast(broadcast_id: str) -> None:
+    """Cierra limpiamente la emisión en YouTube al finalizar la hora."""
+    if not broadcast_id:
+        return
+    yt = _load_yt_service()
+    if yt is None:
+        return
+    try:
+        yt.liveBroadcasts().transition(broadcastStatus="complete", id=broadcast_id, part="status").execute()
+        logger.info("Emisión cerrada limpiamente en YouTube: %s", broadcast_id)
+    except Exception as exc:
+        logger.debug("complete_broadcast aviso (%s): %s", broadcast_id, str(exc)[:120])
 
 
 def verify_youtube_channel() -> Dict[str, Any]:
