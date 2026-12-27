@@ -332,8 +332,14 @@ def _clean_speech(text: str) -> str:
     return _trim_word_boundary(t, 560)
 
 
+_NAME_PREFIXES = {
+    "el", "la", "los", "las", "un", "una", "the", "soy", "iam", "im",
+    "mr", "ms", "dr", "dj", "sr", "sra", "don",
+}
+
+
 def _first_name(user: str, default: str = "amigo") -> str:
-    """Devuelve solo el primer nombre limpio y pronunciable (quita @, sufijos -u5y, _, dígitos y CamelCase)."""
+    """Devuelve solo el primer nombre limpio y pronunciable (quita @, sufijos -u5y, _, dígitos, prefijos y CamelCase)."""
     raw = str(user or "").strip().lstrip("@")
     if not raw:
         return default
@@ -341,6 +347,7 @@ def _first_name(user: str, default: str = "amigo") -> str:
     spaced = re.sub(r"[_.\-]+", " ", raw)
     spaced = re.sub(r"([a-záéíóúñ])([A-ZÁÉÍÓÚÑ])", r"\1 \2", spaced)
     spaced = re.sub(r"[^a-zA-Z0-9áéíóúÁÉÍÓÚñÑ ]", " ", spaced)
+    candidates: List[str] = []
     for tok in spaced.split():
         # Strip trailing digits (carlos2026 -> carlos), skip mixed junk tokens like u5y or x12345
         if re.search(r"[a-zA-ZáéíóúÁÉÍÓÚñÑ]\d+[a-zA-ZáéíóúÁÉÍÓÚñÑ]", tok):
@@ -349,8 +356,13 @@ def _first_name(user: str, default: str = "amigo") -> str:
         if not re.match(r"^[a-zA-ZáéíóúÁÉÍÓÚñÑ]+$", word):
             continue
         if 2 <= len(word) <= 12:
-            return word
-    return default
+            candidates.append(word)
+    if not candidates:
+        return default
+    for c in candidates:
+        if c.lower() not in _NAME_PREFIXES:
+            return c
+    return candidates[0]
 
 
 def _safe_name(user: str, default: str = "viajero") -> str:
@@ -557,7 +569,8 @@ class ArchitectBrain:
             turn_rule = (
                 f"\nHILO PRIVADO CON {first_name.upper()} (PRIMER MENSAJE).\n"
                 f"Tema del LIVE: {active_topic}.\n"
-                f"Inicia reconociendo brevemente al usuario ({first_name}) para que toda la sala entienda que respondes al chat. "
+                f"OBLIGATORIO: Empieza tu respuesta nombrando claramente a {first_name} (ej. '{first_name}, ...' o 'Escucha bien, {first_name}...') "
+                "para que toda la sala sepa exactamente a quién le respondes. "
                 "Da una respuesta INCREÍBLE, misteriosa, profunda y memorable con anomalías reales o filosofía cósmica que lo deje asombrado "
                 "(2 o 3 oraciones cortas, máx 45 palabras, incluyendo siempre la pregunta final). Si te pregunta quién eres, jamás rompas el personaje. "
                 "Cierra SIEMPRE con una pregunta intrigante y corta que haga al espectador responder de inmediato para seguir la conversación.\n"
@@ -567,8 +580,8 @@ class ArchitectBrain:
             turn_rule = (
                 f"\nHILO PRIVADO ACTIVO CON {first_name.upper()} (YA HABLASTE ANTES CON ESTA PERSONA).\n"
                 f"PROHIBIDO saludar otra vez, darle la bienvenida o decir 'Saludos'/'Hola'. "
-                f"NO mezcles temas de otros espectadores. Conecta directo con el hilo anterior de {first_name} "
-                f"(ej. 'Siguiendo con eso, {first_name}...' o 'Vas por buen camino, {first_name}...') y profundiza el misterio con impacto (2 o 3 oraciones cortas, máx 45 palabras, incluyendo siempre la pregunta final). "
+                f"NO mezcles temas de otros espectadores. OBLIGATORIO: Empieza nombrando claramente a {first_name} "
+                f"(ej. 'Siguiendo con eso, {first_name}...' o 'Atento, {first_name}...') y profundiza el misterio con impacto (2 o 3 oraciones cortas, máx 45 palabras, incluyendo siempre la pregunta final). "
                 "Cierra SIEMPRE con una pregunta intrigante y corta que haga al espectador responder de inmediato para seguir la conversación.\n"
                 + self._anti_repeat_block()
             )
@@ -583,6 +596,14 @@ class ArchitectBrain:
             system_override=SYSTEM_PERSONA + turn_rule,
         )
         ans = _clean_speech(raw) if raw else random.choice(FALLBACK_CHAT).format(user=first_name)
+        if first_name.lower() != "amigo" and first_name.lower() not in ans.lower():
+            prefix = random.choice((
+                f"Escucha bien, {first_name}. ",
+                f"{first_name}, ",
+                f"Atento, {first_name}. ",
+                f"Respondiendo a {first_name}: ",
+            ))
+            ans = _clean_speech(prefix + ans)
         self.remember("Arquitecto", ans)
         self._record_reply(ans)
 

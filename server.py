@@ -51,7 +51,7 @@ LIKE_MILESTONE_STEP = 500
 JOIN_GREET_COOLDOWN_SEC = 45.0
 JOIN_FRESH_WINDOW_SEC = 12.0
 IDLE_STORY_SEC = 5.5
-CHAT_CONVERSATION_HOLD_SEC = 14.0
+CHAT_CONVERSATION_HOLD_SEC = 45.0
 CONNECT_WARMUP_SEC = 3.5
 CLOUD_LIVE_MODE = os.getenv("CLOUD_LIVE_MODE", "0") == "1"
 
@@ -376,6 +376,7 @@ async def _execute_speak(
     fetch_visual: bool = True,
     precomputed: Optional[Dict[str, Any]] = None,
 ) -> None:
+    global _last_chat_activity
     speech_id = f"sp_{int(time.time() * 1000)}_{next(_seq)}"
     my_epoch = _halt_epoch
 
@@ -459,6 +460,8 @@ async def _execute_speak(
     STATE["is_speaking"] = False
     STATE["active_speech_id"] = None
     STATE["last_activity"] = time.time()
+    if platform in ("TT", "YT"):
+        _last_chat_activity = time.time()
     await _broadcast_state()
 
 
@@ -656,7 +659,7 @@ async def _worker_loop() -> None:
                 )
 
             elif kind == "challenge":
-                if not _queue.empty():
+                if not _queue.empty() or (time.time() - _last_chat_activity) < CHAT_CONVERSATION_HOLD_SEC:
                     logger.info("[QUEUE] Reto en espera pospuesto para responder primero al chat/regalo.")
                     continue
                 seg = await asyncio.to_thread(
@@ -665,7 +668,7 @@ async def _worker_loop() -> None:
                     item.get("challenge_kind", ""),
                     STATE["recent_headlines"],
                 )
-                if not _queue.empty():
+                if not _queue.empty() or (time.time() - _last_chat_activity) < CHAT_CONVERSATION_HOLD_SEC:
                     logger.info("[QUEUE] Reto recién generado descartado para responder de inmediato al espectador.")
                     continue
                 STATE["recent_headlines"].append(seg["headline"])

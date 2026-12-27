@@ -43,6 +43,8 @@ def test_02_first_name() -> None:
         ("@JuanPerezXYZ", "Juan"),
         ("@u5y99z", "amigo"),
         ("   ", "amigo"),
+        ("@soy_juan", "juan"),
+        ("@el_profe_2025", "profe"),
     ]
     bad = []
     for raw, expected in cases:
@@ -112,7 +114,7 @@ def test_06_anti_repeat_idle_deck() -> None:
 
 def test_07_server_rhythm_and_hold() -> None:
     import server
-    ok_consts = (server.IDLE_STORY_SEC == 5.5) and (server.CHAT_CONVERSATION_HOLD_SEC == 14.0)
+    ok_consts = (server.IDLE_STORY_SEC == 5.5) and (server.CHAT_CONVERSATION_HOLD_SEC == 45.0)
     src = (ROOT / "server.py").read_text(encoding="utf-8")
     has_hold_update = "_last_chat_activity = time.time()" in src
     has_preempt = "Reto en espera pospuesto" in src and "Reto recién generado descartado" in src
@@ -165,9 +167,9 @@ def test_12_viral_mystery_persona() -> None:
     q_flat = b.reply_to_chat("Sofía", "¿el planeta es plano?", "Modo Omnisciente")
 
     broken_words = ("soy una ia", "soy un bot", "modelo de lenguaje", "inteligencia artificial entrenada", "soy un programa", "asistente virtual")
-    who_ok = (not any(w in q_who.lower() for w in broken_words)) and ("?" in q_who)
-    ant_ok = ("?" in q_ant) and len(q_ant.split()) >= 15
-    flat_ok = ("?" in q_flat) and ("eso es falso" not in q_flat.lower()) and len(q_flat.split()) >= 15
+    who_ok = (not any(w in q_who.lower() for w in broken_words)) and ("?" in q_who) and ("carlos" in q_who.lower())
+    ant_ok = ("?" in q_ant) and len(q_ant.split()) >= 15 and ("ramon" in q_ant.lower())
+    flat_ok = ("?" in q_flat) and ("eso es falso" not in q_flat.lower()) and len(q_flat.split()) >= 15 and (("sofía" in q_flat.lower()) or ("sofia" in q_flat.lower()))
     ok = who_ok and ant_ok and flat_ok
     record(
         12,
