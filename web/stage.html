@@ -87,7 +87,7 @@
   #topic-portal {
     position: relative;
     align-self: center;
-    width: min(86%, 430px);
+    width: min(74%, 340px);
     aspect-ratio: 16 / 9;
     border-radius: 14px;
     overflow: hidden;
@@ -104,7 +104,7 @@
   }
   #topic-portal.show {
     opacity: 1;
-    max-height: 230px;
+    max-height: 175px;
     transform: scale(1);
     border-width: 1.5px;
   }
@@ -134,16 +134,17 @@
     backdrop-filter: blur(6px);
   }
 
-  /* Top Brand + Clock + Platform Pills + In-Flow Cards */
+  /* Top Brand + Safe-Zone HUD & Subtitles (leaves bottom 34% 100% clear for native TikTok/YouTube chat!) */
   #top-bar {
-    position: absolute; top: 2.2%; left: 3.5%; right: 3.5%;
-    display: flex; flex-direction: column; gap: 6px; pointer-events: none; z-index: 12;
+    position: absolute; top: 15.2%; left: 6.5%; right: 6.5%;
+    display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 12;
   }
+  body.wide #top-bar { top: 3%; left: 3%; right: auto; width: 42vw; max-width: 560px; }
   .brand-pill {
     display: flex; align-items: center; justify-content: space-between; gap: 6px;
     background: var(--glass); border: 1px solid var(--border);
-    backdrop-filter: blur(12px); border-radius: 14px;
-    padding: 7px 12px;
+    backdrop-filter: blur(12px); border-radius: 12px;
+    padding: 5px 10px;
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
   }
   .brand-left { display: flex; align-items: center; gap: 7px; min-width: 0; }
@@ -167,10 +168,12 @@
     border-radius: 6px; padding: 2px 6px;
   }
   #clock-bar {
-    display: flex; justify-content: space-between; align-items: center;
-    padding: 2px 8px; font-size: clamp(8px, 0.92vh, 10.5px);
-    color: rgba(235, 228, 208, 0.82); font-weight: 700; letter-spacing: 0.6px;
-    text-shadow: 0 1px 6px #000;
+    display: none;
+  }
+  #clock-now {
+    font-size: clamp(7.5px, 0.85vh, 9.8px);
+    color: rgba(235, 228, 208, 0.86); font-weight: 700; letter-spacing: 0.4px;
+    white-space: nowrap;
   }
 
   #elite-ticker {
@@ -226,9 +229,9 @@
   #ch-bar { height: 3.5px; background: rgba(255,255,255,0.12); border-radius: 4px; margin-top: 7px; overflow: hidden; }
   #ch-bar-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #b88a2d, var(--gold-bright)); transition: width 0.25s linear; }
 
-  /* Gift Banner Popup */
+  /* Gift Banner Popup (center safe zone) */
   #gift-banner {
-    position: absolute; top: 18%; left: 6%; right: 6%; z-index: 16; pointer-events: none;
+    position: absolute; top: 38%; left: 7%; right: 7%; z-index: 16; pointer-events: none;
     text-align: center; padding: 11px 15px; border-radius: 15px;
     background: linear-gradient(135deg, rgba(24, 20, 10, 0.94), rgba(8, 12, 22, 0.94));
     border: 2px solid var(--gold); box-shadow: 0 0 38px rgba(232, 192, 104, 0.48);
@@ -244,12 +247,13 @@
   #gift-banner .gt { font-size: clamp(9.5px, 1.15vh, 12.5px); color: var(--gold); letter-spacing: 1.8px; font-weight: 800; }
   #gift-banner .gn { font-size: clamp(13.5px, 1.9vh, 21px); color: #fff; font-weight: 900; margin-top: 2px; }
 
-  /* Caption, Whispers, Voice EQ & Karaoke Subtitles */
+  /* Caption, Voice EQ & Karaoke Subtitles (in-flow inside #top-bar safe zone!) */
   #caption-wrap {
-    position: absolute; left: 4.5%; right: 4.5%; bottom: 9.2%; z-index: 12; pointer-events: none;
-    display: flex; flex-direction: column; gap: 6px;
+    position: relative; left: auto; right: auto; bottom: auto; width: 100%;
+    z-index: 12; pointer-events: none;
+    display: flex; flex-direction: column; gap: 4px;
   }
-  #chat-whispers { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+  #chat-whispers { display: none; }
   .whisper-pill {
     max-width: 92%; background: rgba(4, 7, 14, 0.62);
     border-left: 2px solid rgba(147, 197, 253, 0.72);
@@ -259,10 +263,10 @@
   }
   .whisper-pill b { color: #bfdbfe; }
   #question-pill {
-    align-self: flex-start; max-width: 95%;
+    align-self: flex-start; max-width: 100%;
     background: rgba(12, 14, 22, 0.84); border: 1px solid rgba(232, 192, 104, 0.56);
-    backdrop-filter: blur(10px); border-radius: 11px; padding: 5px 11px;
-    font-size: clamp(9.5px, 1.14vh, 12.8px); color: var(--gold-bright); font-weight: 700;
+    backdrop-filter: blur(10px); border-radius: 10px; padding: 4px 9px;
+    font-size: clamp(9px, 1.05vh, 11.8px); color: var(--gold-bright); font-weight: 700;
     opacity: 0; transition: opacity 0.25s ease;
   }
   #question-pill.show { opacity: 1; }
@@ -273,13 +277,13 @@
     color: #fff6d1;
   }
   #subtitle-box {
-    background: rgba(4, 7, 14, 0.84); border: 1px solid rgba(232, 192, 104, 0.42);
-    backdrop-filter: blur(12px); border-radius: 15px; padding: 8px 14px 11px;
-    display: flex; flex-direction: column; align-items: center; gap: 6px;
-    min-height: 62px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+    background: rgba(4, 7, 14, 0.78); border: 1px solid rgba(232, 192, 104, 0.42);
+    backdrop-filter: blur(12px); border-radius: 13px; padding: 6px 11px 8px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    min-height: 48px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
   }
   #voice-eq {
-    width: 68%; height: 14px; display: flex; align-items: flex-end; justify-content: center; gap: 3px;
+    width: 68%; height: 11px; display: flex; align-items: flex-end; justify-content: center; gap: 3px;
   }
   .eq-bar {
     flex: 1; height: 2px; border-radius: 2px;
@@ -288,8 +292,8 @@
   }
   #subtitle-text {
     text-align: center;
-    font-size: clamp(12px, 1.56vh, 19px); line-height: 1.32; font-weight: 800;
-    color: rgba(244, 241, 234, 0.84);
+    font-size: clamp(11px, 1.38vh, 16px); line-height: 1.28; font-weight: 800;
+    color: rgba(244, 241, 234, 0.88);
     text-shadow: 0 2px 12px rgba(0, 0, 0, 0.95);
   }
   #subtitle-text .sw { transition: color 0.12s ease, text-shadow 0.12s ease; }
@@ -299,13 +303,7 @@
   }
 
   #gift-strip {
-    position: absolute; left: 4%; right: 4%; bottom: 2.2%; z-index: 12; pointer-events: none;
-    display: flex; justify-content: space-between; gap: 6px;
-    background: var(--glass); border: 1px solid rgba(232, 192, 104, 0.34);
-    backdrop-filter: blur(10px);
-    border-radius: 12px; padding: 6px 10px;
-    font-size: clamp(8.5px, 0.98vh, 11px); font-weight: 700; letter-spacing: 0.3px;
-    color: rgba(244,241,234,0.9);
+    display: none;
   }
   #gift-strip span b { color: var(--gold-bright); }
 
@@ -343,19 +341,27 @@
         <div class="brand-title">EL ARQUITECTO · IA EN VIVO</div>
       </div>
       <div class="brand-right">
+        <span id="clock-now">🕒 --:--</span>
         <span class="plat-pill" id="pill-tt">TT</span>
         <span class="plat-pill" id="pill-yt">YT</span>
         <div id="viewer-pill"></div>
       </div>
     </div>
     <div id="clock-bar">
-      <span id="clock-now">🕒 --:--:--</span>
       <span id="clock-uptime">⏱️ 00:00</span>
     </div>
     <div id="elite-ticker">👑 MURO DE LA ÉLITE: <span id="elite-names"></span></div>
     <div id="goal-bar">
       <div id="goal-text"><span id="goal-title">🎯 Meta</span><span id="goal-count">0/20</span></div>
       <div id="goal-track"><div id="goal-fill"></div></div>
+    </div>
+    <div id="caption-wrap">
+      <div id="chat-whispers"></div>
+      <div id="question-pill"></div>
+      <div id="subtitle-box">
+        <div id="voice-eq"></div>
+        <div id="subtitle-text">El Archivo Cósmico está abierto... pregunta lo que quieras.</div>
+      </div>
     </div>
     <div id="challenge-card">
       <div id="ch-head">RETO EN VIVO</div>
@@ -372,15 +378,6 @@
   <div id="gift-banner">
     <div class="gt" id="gb-tier">TRIBUTO RECIBIDO</div>
     <div class="gn" id="gb-main"></div>
-  </div>
-
-  <div id="caption-wrap">
-    <div id="chat-whispers"></div>
-    <div id="question-pill"></div>
-    <div id="subtitle-box">
-      <div id="voice-eq"></div>
-      <div id="subtitle-text">El Archivo Cósmico está abierto... pregunta lo que quieras.</div>
-    </div>
   </div>
 
   <div id="gift-strip">
