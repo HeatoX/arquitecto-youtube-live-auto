@@ -272,49 +272,66 @@ def main() -> int:
             cwd=str(ROOT),
             env=env,
         )
-        health = wait_for_health(timeout_s=25.0, min_clients=0)
+        health = wait_for_health(timeout_s=30.0, min_clients=0)
         if not health:
-            log("ERROR: servidor /api/health no respondió en 25s.")
+            log("ERROR: servidor /api/health no respondió en 30s.")
             return 1
         log(f"Servidor listo: {health}")
 
-        # 4. Chrome kiosk (sin popup de Google Translate)
-        chrome_profile = Path("/tmp/arch_chrome_profile/Default")
-        chrome_profile.mkdir(parents=True, exist_ok=True)
-        (chrome_profile / "Preferences").write_text(
-            json.dumps({"translate": {"enabled": False}, "intl": {"accept_languages": "es-419,es"}}),
-            encoding="utf-8",
-        )
+        # 4. Chrome kiosk (perfil limpio, arranque rápido, sin popup de Google Translate, reintento x2)
         chrome_bin = find_chrome()
         stage_url = f"{SERVER_URL}/?autostart=1&mode=yt"
-        log(f"Iniciando navegador ({chrome_bin}) -> {stage_url}")
-        chrome_proc = subprocess.Popen(
-            [
-                chrome_bin,
-                "--no-sandbox",
-                "--disable-dev-shm-usage",
-                "--disable-gpu",
-                "--autoplay-policy=no-user-gesture-required",
-                "--kiosk",
-                f"--window-size={WIDTH},{HEIGHT}",
-                "--window-position=0,0",
-                "--force-device-scale-factor=1",
-                "--hide-scrollbars",
-                "--disable-infobars",
-                "--no-first-run",
-                "--disable-session-crashed-bubble",
-                "--user-data-dir=/tmp/arch_chrome_profile",
-                "--lang=es-419",
-                "--disable-features=Translate,TranslateUI",
-                stage_url,
-            ],
-            env=env,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        health_ws = wait_for_health(timeout_s=45.0, min_clients=1)
+        chrome_root = Path("/tmp/arch_chrome_profile")
+        health_ws = None
+        for attempt in (1, 2):
+            if chrome_root.exists():
+                shutil.rmtree(chrome_root, ignore_errors=True)
+            chrome_default = chrome_root / "Default"
+            chrome_default.mkdir(parents=True, exist_ok=True)
+            (chrome_default / "Preferences").write_text(
+                json.dumps({"translate": {"enabled": False}, "intl": {"accept_languages": "es-419,es"}}),
+                encoding="utf-8",
+            )
+            log(f"Iniciando navegador intento {attempt}/2 ({chrome_bin}) -> {stage_url}")
+            chrome_proc = subprocess.Popen(
+                [
+                    chrome_bin,
+                    "--no-sandbox",
+                    "--disable-dev-shm-usage",
+                    "--disable-gpu",
+                    "--disable-extensions",
+                    "--disable-sync",
+                    "--disable-background-networking",
+                    "--no-default-browser-check",
+                    "--password-store=basic",
+                    "--autoplay-policy=no-user-gesture-required",
+                    "--kiosk",
+                    f"--window-size={WIDTH},{HEIGHT}",
+                    "--window-position=0,0",
+                    "--force-device-scale-factor=1",
+                    "--hide-scrollbars",
+                    "--disable-infobars",
+                    "--no-first-run",
+                    "--disable-session-crashed-bubble",
+                    "--user-data-dir=/tmp/arch_chrome_profile",
+                    "--lang=es-419",
+                    "--disable-features=Translate,TranslateUI",
+                    stage_url,
+                ],
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+            )
+            health_ws = wait_for_health(timeout_s=45.0, min_clients=1)
+            if health_ws:
+                break
+            log(f"Aviso: Chrome no conectó WS en 45s (intento {attempt}/2). Reiniciando navegador...")
+            stop_proc(chrome_proc, "chrome-retry")
+            chrome_proc = None
+            time.sleep(2.0)
+
         if not health_ws:
-            log("ERROR: el navegador no se conectó al WebSocket del escenario en 45s.")
+            log("ERROR: el navegador no se conectó al WebSocket del escenario tras 2 intentos (90s).")
             return 1
         log(f"Escenario conectado (clients={health_ws.get('clients')}). Estabilizando 3s...")
         time.sleep(3.0)
