@@ -19,6 +19,7 @@ import itertools
 import json
 import logging
 import os
+import random
 import re
 import time
 from contextlib import asynccontextmanager
@@ -40,9 +41,77 @@ ROOT = Path(__file__).resolve().parent
 WEB_DIR = ROOT / "web"
 ASSETS_DIR = WEB_DIR / "assets"
 ASSETS_DIR.mkdir(parents=True, exist_ok=True)
+REALMS_DIR = ASSETS_DIR / "realms"
+REALMS_DIR.mkdir(parents=True, exist_ok=True)
 AUDIO_DIR = ROOT / "runtime_audio"
 AUDIO_DIR.mkdir(parents=True, exist_ok=True)
 SESSION_FILE = ROOT / "session_state.json"
+
+REALMS: List[Dict[str, Any]] = [
+    {
+        "id": "library",
+        "name": "BIBLIOTECA ETERNA",
+        "video": "",
+        "poster": "/assets/architect_cosmic_master.jpg",
+        "palette": "gold",
+        "keywords": ("biblioteca", "alejandr", "archivo", "papiro", "herculano", "libro"),
+    },
+    {
+        "id": "egypt",
+        "name": "ANTIGUO EGIPTO · 2500 a.C.",
+        "video": "/assets/realms/realm_egypt.mp4",
+        "poster": "/assets/realms/realm_egypt.jpg",
+        "palette": "amber",
+        "keywords": ("egipto", "piramid", "pirámid", "esfinge", "faraon", "faraón", "giza", "keops", "maya", "nazca", "derinkuyu", "gobekli", "göbekli", "antigu", "civilizacion", "civilización", "historia"),
+    },
+    {
+        "id": "cosmos",
+        "name": "HORIZONTE DE SUCESOS",
+        "video": "/assets/realms/realm_cosmos.mp4",
+        "poster": "/assets/realms/realm_cosmos.jpg",
+        "palette": "cosmos",
+        "keywords": ("agujero", "universo", "galaxia", "estrella", "espacio", "alien", "extraterrestre", "ovni", "luna", "marte", "fermi", "cosmos", "tierra plana", "big bang", "neptuno", "saturno", "atractor", "wow", "voyager", "planeta"),
+    },
+    {
+        "id": "atlantis",
+        "name": "ATLÁNTIDA SUMERGIDA",
+        "video": "/assets/realms/realm_atlantis.mp4",
+        "poster": "/assets/realms/realm_atlantis.jpg",
+        "palette": "aqua",
+        "keywords": ("atlantida", "atlántida", "oceano", "océano", "mariana", "agua", "bloop", "nemo", "bermuda", "pulpo", "submarin", "profund", "abism", "anticitera", "mar "),
+    },
+    {
+        "id": "antarctica",
+        "name": "ANTÁRTIDA PROHIBIDA",
+        "video": "/assets/realms/realm_antarctica.mp4",
+        "poster": "/assets/realms/realm_antarctica.jpg",
+        "palette": "ice",
+        "keywords": ("antartida", "antártida", "hielo", "vostok", "polo sur", "glaciar", "base secreta", "area 51", "área 51", "tratado", "bunker", "búnker", "aurora", "polar"),
+    },
+    {
+        "id": "future",
+        "name": "OBSERVATORIO · AÑO 3000",
+        "video": "/assets/realms/realm_future.mp4",
+        "poster": "/assets/realms/realm_future.jpg",
+        "palette": "cyber",
+        "keywords": ("futuro", "viaje en el tiempo", "tiempo", "simulac", "cuantic", "cuántic", "matriz", "matrix", "algoritmo", "cerebro", "mente", "mandela", "cristal", "stargate", "telepat", "rendija", "dimension", "dimensión", "portal", "año 3000"),
+    },
+]
+REALMS_BY_ID: Dict[str, Dict[str, Any]] = {r["id"]: r for r in REALMS}
+REALM_AUTO_ROTATE_SEC = 68.0
+REALM_COOLDOWN_SEC = 22.0
+
+
+def detect_realm_for_text(text: str) -> Optional[str]:
+    low = f" {(text or '').lower()} "
+    for r in REALMS:
+        if r["id"] == "library":
+            continue
+        if any(kw in low for kw in r["keywords"]):
+            return r["id"]
+    if any(kw in low for kw in REALMS_BY_ID["library"]["keywords"]):
+        return "library"
+    return None
 
 MAX_CHAT_QUEUE = 15
 CHAT_COOLDOWN_SEC = 4.0
@@ -67,6 +136,8 @@ _seen_events: Dict[str, float] = {}
 _poll_voters: Set[str] = set()
 _last_join_greet_ts: float = 0.0
 _last_chat_activity: float = 0.0
+_last_realm_change_ts: float = time.time()
+_realm_deck: List[str] = []
 _tiktok_connected_at: float = 0.0
 _worker_task: Optional[asyncio.Task] = None
 _idle_task: Optional[asyncio.Task] = None
@@ -182,8 +253,59 @@ STATE: Dict[str, Any] = {
     "recent_headlines": [],
     "is_speaking": False,
     "active_speech_id": None,
+    "current_realm": "library",
+    "current_realm_name": "BIBLIOTECA ETERNA",
     "event_log": [],
 }
+
+
+def _realm_payload(realm_id: str) -> Dict[str, Any]:
+    info = REALMS_BY_ID.get(realm_id) or REALMS_BY_ID["library"]
+    return {
+        "realm": info["id"],
+        "name": info["name"],
+        "video": info["video"],
+        "poster": info["poster"],
+        "palette": info["palette"],
+    }
+
+
+async def _switch_realm(realm_id: str, reason: str = "auto", force: bool = False) -> bool:
+    global _last_realm_change_ts, _realm_deck
+    now = time.time()
+    cur = STATE.get("current_realm", "library")
+    if not force and (now - _last_realm_change_ts) < REALM_COOLDOWN_SEC:
+        return False
+
+    target = (realm_id or "next").strip().lower()
+    if target in ("next", "random", "auto"):
+        if not _realm_deck:
+            _realm_deck = [r["id"] for r in REALMS if r["id"] != cur]
+            random.shuffle(_realm_deck)
+        cand = _realm_deck.pop()
+        if cand == cur and len(REALMS) > 1:
+            others = [r["id"] for r in REALMS if r["id"] != cur]
+            cand = random.choice(others)
+        target = cand
+
+    info = REALMS_BY_ID.get(target)
+    if not info:
+        return False
+    if target != "library":
+        mp4_path = REALMS_DIR / f"realm_{target}.mp4"
+        if not mp4_path.is_file() or mp4_path.stat().st_size < 10_000:
+            logger.debug("Reino %s sin MP4 disponible; usando biblioteca.", target)
+            return False
+    if target == cur and not force:
+        return False
+
+    _last_realm_change_ts = now
+    STATE["current_realm"] = info["id"]
+    STATE["current_realm_name"] = info["name"]
+    _add_log("system", f"🌀 Salto temporal -> {info['name']} ({reason})")
+    await _broadcast({"type": "realm_warp", **_realm_payload(info["id"]), "reason": reason})
+    await _broadcast_state()
+    return True
 
 
 def _add_log(kind: str, text: str) -> None:
@@ -292,6 +414,8 @@ async def _broadcast_state() -> None:
         "recent_chat": STATE["recent_chat"][-2:],
         "poll_votes": STATE["poll_votes"],
         "is_speaking": STATE["is_speaking"],
+        "current_realm": STATE["current_realm"],
+        "current_realm_name": STATE["current_realm_name"],
         "ai_quota": brain.get_quota_stats(),
         "event_log": STATE["event_log"][-15:],
     }
@@ -433,6 +557,10 @@ async def _execute_speak(
     _speech_done_event.clear()
     _add_log("speak", f"[{mood.upper()}] {text}")
     display_user = _first_name(user, user) if platform in ("TT", "YT") else user
+
+    matched_realm = detect_realm_for_text(f"{prompt} {text}")
+    if matched_realm and matched_realm != STATE.get("current_realm"):
+        await _switch_realm(matched_realm, reason="topic", force=False)
 
     speaker = _pick_audio_speaker()
     await _broadcast(
@@ -750,7 +878,11 @@ async def _idle_loop() -> None:
                 continue
 
         if not STATE["auto_idle"]:
+            if _clients and (now - _last_realm_change_ts) >= REALM_AUTO_ROTATE_SEC:
+                await _switch_realm("next", reason="auto")
             continue
+        if _clients and (now - _last_realm_change_ts) >= REALM_AUTO_ROTATE_SEC:
+            await _switch_realm("next", reason="auto")
         if (now - _last_chat_activity) < CHAT_CONVERSATION_HOLD_SEC:
             continue
         if (now - STATE["last_activity"]) >= IDLE_STORY_SEC:
@@ -1061,6 +1193,10 @@ class YouTubeConnectIn(BaseModel):
     target: str = "@MONOPOLIOCERO"
 
 
+class RealmIn(BaseModel):
+    realm: str = "next"
+
+
 @app.get("/")
 async def stage_page():
     return FileResponse(WEB_DIR / "stage.html")
@@ -1076,11 +1212,15 @@ async def favicon():
     return Response(status_code=204)
 
 
-@app.get("/assets/{filename}")
-async def get_asset(filename: str):
-    if "/" in filename or "\\" in filename or ".." in filename:
+@app.get("/assets/{subpath:path}")
+async def get_asset(subpath: str):
+    if ".." in subpath or subpath.startswith(("/", "\\")):
         return JSONResponse({"error": "invalid"}, status_code=400)
-    fp = ASSETS_DIR / filename
+    fp = (ASSETS_DIR / subpath).resolve()
+    try:
+        fp.relative_to(ASSETS_DIR.resolve())
+    except ValueError:
+        return JSONResponse({"error": "invalid"}, status_code=400)
     if not fp.is_file():
         return JSONResponse({"error": "not found"}, status_code=404)
     ext = fp.suffix.lower()
@@ -1197,6 +1337,16 @@ async def sim_share(body: ShareIn):
     await _broadcast_state()
     await _enqueue(3, {"kind": "share", "user": body.user, "platform": "TT"})
     return {"ok": True}
+
+
+@app.post("/api/director/realm")
+async def director_realm(body: RealmIn):
+    ok = await _switch_realm(body.realm, reason="director", force=True)
+    return {
+        "ok": ok,
+        "realm": STATE["current_realm"],
+        "name": STATE["current_realm_name"],
+    }
 
 
 @app.post("/api/director/goal")

@@ -151,6 +151,22 @@
 
   <div class="card">
     <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
+      <h2>🌀 Viaje en el Tiempo (Cambiar Dimensión)</h2>
+      <span id="realm-badge" class="badge on">Biblioteca Eterna</span>
+    </div>
+    <div class="row">
+      <button class="btn" onclick="post('/api/director/realm',{realm:'library'})">🏛️ Biblioteca</button>
+      <button class="btn" onclick="post('/api/director/realm',{realm:'egypt'})">🏺 Egipto</button>
+      <button class="btn" onclick="post('/api/director/realm',{realm:'cosmos'})">🌌 Agujero Negro</button>
+      <button class="btn" onclick="post('/api/director/realm',{realm:'atlantis'})">🌊 Atlántida</button>
+      <button class="btn" onclick="post('/api/director/realm',{realm:'antarctica'})">🧊 Antártida</button>
+      <button class="btn" onclick="post('/api/director/realm',{realm:'future'})">🚀 Año 3000</button>
+      <button class="btn gold" onclick="post('/api/director/realm',{realm:'next'})">🔀 Salto Aleatorio</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;">
       <h2>👋 Entraron a la Sala (1 Clic para Saludar)</h2>
       <button class="btn" id="greet-btn" onclick="toggleGreet()">👋 Auto-Saludar: ON</button>
     </div>
@@ -265,6 +281,7 @@ function connectWS() {
     if (m.ai_quota) document.getElementById('st-ai').textContent = `${m.ai_quota.daily_calls}/${m.ai_quota.daily_limit} (${m.ai_quota.dedicated_keys}k)`;
     if (m.goal && !document.getElementById('goal-title-in').matches(':focus')) document.getElementById('goal-title-in').value = m.goal.title || '';
     if (m.goal && !document.getElementById('goal-target-in').matches(':focus')) document.getElementById('goal-target-in').value = m.goal.target || 20;
+    if (m.current_realm_name) document.getElementById('realm-badge').textContent = `🌀 ${m.current_realm_name}`;
 
     const tg = m.top_gifters || [];
     document.getElementById('top-gifters').textContent = tg.length ? '🏆 Top Tributo: ' + tg.map(g => `${g.user} (${g.count})`).join(' • ') : '';

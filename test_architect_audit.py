@@ -24,7 +24,7 @@ def record(num: int, name: str, ok: bool, detail: str = "") -> None:
 
 
 def test_01_compile() -> None:
-    files = ["architect_brain.py", "visual_director.py", "youtube_live.py", "server.py", "cloud_live_runner.py"]
+    files = ["architect_brain.py", "visual_director.py", "youtube_live.py", "server.py", "cloud_live_runner.py", "generate_realms_wan.py"]
     for f in files:
         py_compile.compile(str(ROOT / f), doraise=True)
     record(1, "py_compile all modules", True, f"{len(files)} archivos compilados OK")
@@ -55,19 +55,29 @@ def test_02_first_name() -> None:
 
 
 def test_03_pure_greetings() -> None:
-    from architect_brain import ArchitectBrain
+    from architect_brain import ArchitectBrain, _PURE_GREETING_RE
     b = ArchitectBrain()
     before = b.daily_calls
     outs = []
-    for u, msg in [("@DavidOrtiz-u5y", "ola"), ("@Maria_Lopez99", "hola"), ("Carlos", "buenas noches"), ("Ana", "hey")]:
+    greet_cases = [
+        ("@DavidOrtiz-u5y", "ola"),
+        ("@Maria_Lopez99", "hola arquitecto"),
+        ("Carlos", "buenas noches"),
+        ("Ana", "saludos desde Colombia"),
+        ("Luis", "hey"),
+    ]
+    for u, msg in greet_cases:
         ans = b.reply_to_chat(u, msg, "Modo Omnisciente")
         outs.append((u, ans))
     used = b.daily_calls - before
     bad_gal = any("dos billones de galaxias" in a.lower() for _, a in outs)
     threads_ok = all(len(b._user_threads.get(u.lower().strip(), [])) == 2 for u, _ in outs)
     name_ok = ("David" in outs[0][1]) and ("DavidOrtiz" not in outs[0][1]) and ("u5y" not in outs[0][1])
-    ok = (used == 0) and (not bad_gal) and threads_ok and name_ok
-    record(3, "Pure greetings (0 tokens, no galaxy facts)", ok, f"tokens={used}, threads_ok={threads_ok}, sample={outs[0][1]!r}")
+    place_ok = ("colombia" in outs[3][1].lower()) and ("ana" in outs[3][1].lower())
+    warm_ok = all(any(w in a.lower() for w in ("hola", "salud", "buenas", "bienvenido", "gusto", "recibirte")) for _, a in outs)
+    not_swallowed = not _PURE_GREETING_RE.match("hola arquitecto, ¿qué hay en la antártida?")
+    ok = (used == 0) and (not bad_gal) and threads_ok and name_ok and place_ok and warm_ok and not_swallowed
+    record(3, "Pure greetings + place + no swallow (0 tokens)", ok, f"tokens={used}, place={place_ok}, warm={warm_ok}, not_swallowed={not_swallowed}, sample={outs[3][1]!r}")
 
 
 def test_04_multiturn_followup() -> None:
@@ -144,19 +154,53 @@ def test_10_youtube_oauth_strict() -> None:
     import youtube_live
     yt = youtube_live._load_yt_service()
     res = yt.liveBroadcasts().list(part="id,snippet,status", broadcastStatus="active").execute()
+    items = res.get("items", [])
     vid = youtube_live.resolve_live_video_id("@MONOPOLIOCERO")
-    ok = isinstance(res.get("items", []), list) and (vid is None)
-    record(10, "YouTube OAuth active + strict offline check", ok, f"active_count={len(res.get('items', []))} offline_vid={vid!r}")
+    if items:
+        active_id = items[0].get("id")
+        ok = (vid == active_id)
+        record(10, "YouTube OAuth active + live detect check", ok, f"active_count={len(items)} live_vid={vid!r}")
+    else:
+        ok = isinstance(items, list) and (vid is None)
+        record(10, "YouTube OAuth active + strict offline check", ok, f"active_count=0 offline_vid={vid!r}")
 
 
 def test_11_xss_and_notranslate() -> None:
+    import re
     stage = (ROOT / "web" / "stage.html").read_text(encoding="utf-8")
     control = (ROOT / "web" / "control.html").read_text(encoding="utf-8")
     xss_ok = (".innerHTML" not in stage) and (".innerHTML" not in control)
     nt_ok = ('content="notranslate"' in stage) and ('translate="no"' in stage)
     rh_ok = "reply-highlight" in stage and "RESPONDIENDO A" in stage
-    ok = xss_ok and nt_ok and rh_ok
-    record(11, "XSS zero-innerHTML + notranslate + reply badge", ok, f"xss={xss_ok} notranslate={nt_ok} reply_badge={rh_ok}")
+    subs_hidden = "display: none !important;" in stage and "#subtitle-box" in stage
+    warp_ok = ("realm_warp" in stage) and ("vid-realm-a" in stage) and ("realm-pill" in stage)
+    ids = set(re.findall(r'id="([^"]+)"', stage))
+    used = set(re.findall(r"""getElementById\(["']([^"']+)["']\)""", stage))
+    missing = sorted(used - ids)
+    ok = xss_ok and nt_ok and rh_ok and subs_hidden and warp_ok and not missing
+    record(11, "Stage DOM + XSS + no-subs + realm_warp", ok, f"xss={xss_ok} nt={nt_ok} subs_hidden={subs_hidden} warp={warp_ok} missing={missing}")
+
+
+def test_13_realms_assets_and_detection() -> None:
+    import server
+    checks = [
+        ("pirámides de Egipto y Giza", "egypt"),
+        ("¿qué hay dentro de un agujero negro?", "cosmos"),
+        ("el misterio del océano y la Atlántida", "atlantis"),
+        ("base secreta en la Antártida", "antarctica"),
+        ("viaje en el tiempo y física cuántica", "future"),
+    ]
+    bad = [f"{q}->{server.detect_realm_for_text(q)}!={exp}" for q, exp in checks if server.detect_realm_for_text(q) != exp]
+    rdir = ROOT / "web" / "assets" / "realms"
+    missing_assets = []
+    for rid in ("egypt", "cosmos", "atlantis", "antarctica", "future"):
+        if not (rdir / f"realm_{rid}.jpg").is_file():
+            missing_assets.append(f"realm_{rid}.jpg")
+        mp4 = rdir / f"realm_{rid}.mp4"
+        if not mp4.is_file() or mp4.stat().st_size < 10_000:
+            missing_assets.append(f"realm_{rid}.mp4")
+    ok = (not bad) and (not missing_assets)
+    record(13, "Time-Space realms detection + 5 MP4/JPG assets", ok, f"bad={bad} missing={missing_assets}")
 
 
 def test_12_viral_mystery_persona() -> None:
@@ -193,6 +237,7 @@ def main() -> int:
         test_10_youtube_oauth_strict,
         test_11_xss_and_notranslate,
         test_12_viral_mystery_persona,
+        test_13_realms_assets_and_detection,
     ]
     for fn in tests:
         try:

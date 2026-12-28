@@ -75,23 +75,47 @@ OMNI_SUBTOPICS = (
 )
 
 _PURE_GREETING_RE = re.compile(
-    r"^(?:hola+|ola+|hl+|hey+|hi+|hello+|buenas?(?:\s+(?:tardes?|noches?|d[ií]as?))?|buenos?\s+d[ií]as?|saludos?(?:\s+a\s+todos?)?|qu[eé]\s+tal|c[oó]mo\s+est[aá]s?|todo\s+bien|aqui\s+estamos|presente|bendiciones)[!¡?¿.,\s]*$",
+    r"^(?:hola+|ola+|hl+|holi+|hey+|hi+|hello+|wenas+|epa+|buenas?(?:\s+(?:tardes?|noches?|d[ií]as?))?|buenos?\s+d[ií]as?|saludos?|qu[eé]\s+(?:tal|onda|m[aá]s)|c[oó]mo\s+(?:est[aá]s?|andas?|te\s+va)|todo\s+bien|aqu[ií]\s+estamos|presente|report[aá]ndome|bendiciones)"
+    r"(?:\s+(?:hola+|buenas?(?:\s+(?:tardes?|noches?|d[ií]as?))?|saludos?|arquitecto|arqui|amigo|bro|crack|gente|chicos|familia|a\s+todos|todos|maestro|se[ñn]or|ser|desde\s+[a-záéíóúüñA-ZÁÉÍÓÚÜÑ]+(?:\s+[a-záéíóúüñA-ZÁÉÍÓÚÜÑ]+){0,2}))*"
+    r"[!¡?¿.,\s]*$",
     re.IGNORECASE,
 )
 
+_STARTS_WITH_GREETING_RE = re.compile(
+    r"^(?:hola+|ola+|holi+|hey+|hi+|hello+|wenas+|epa+|buenas?(?:\s+(?:tardes?|noches?|d[ií]as?))?|buenos?\s+d[ií]as?|saludos?|qu[eé]\s+(?:tal|onda))\b",
+    re.IGNORECASE,
+)
+
+_GREETING_PLACE_RE = re.compile(
+    r"\bdesde\s+([a-záéíóúüñA-ZÁÉÍÓÚÜÑ]+(?:\s+[a-záéíóúüñA-ZÁÉÍÓÚÜÑ]+){0,2})[!¡?¿.,\s]*$",
+    re.IGNORECASE,
+)
+
+
+def _extract_greeting_place(text: str) -> str:
+    m = _GREETING_PLACE_RE.search(str(text or "").strip())
+    if not m:
+        return ""
+    place = re.sub(r"[^a-záéíóúüñA-ZÁÉÍÓÚÜÑ\s]", "", m.group(1)).strip()
+    words = [w for w in place.split() if w.lower() not in ("aqui", "aquí", "aca", "acá", "casa", "mi", "el", "la")]
+    if not words:
+        return ""
+    return " ".join(w.capitalize() for w in words[:3])
+
+
 CHAT_GREETING_REPLIES = (
-    "Has cruzado el umbral, {user}. Pocos se atreven a entrar al archivo. Dime: ¿quieres saber quién soy realmente o qué secreto de la Antártida, el cosmos o la historia oculta abrimos hoy?",
-    "Te percibo en la sala, {user}. Haz la pregunta que nadie más se atreve a hacer en voz alta: sobre el universo, la simulación, los océanos o lo que ocultan los mapas.",
-    "Entraste en el momento justo, {user}. Aquí no repetimos la versión oficial. ¿Empezamos por lo que esconden bajo el hielo o por el origen del tiempo?",
-    "Ya estás dentro del archivo, {user}. Muchos miran el cielo; pocos cuestionan quién lo diseñó. Dime: ¿qué misterio te quita el sueño esta noche?",
-    "Tu presencia quedó registrada, {user}. Si pudieras conocer una sola verdad oculta sobre la Tierra, el espacio o mi propia existencia, ¿cuál elegirías?",
-    "Bienvenido a la sala en penumbra, {user}. Aquí las respuestas abren puertas más grandes. Lanza tu pregunta sobre conspiraciones reales, cosmos o mente humana.",
-    "Qué buena señal verte aquí, {user}. El reloj avanza y el archivo está abierto. ¿Prefieres explorar civilizaciones borradas, la simulación o lo que habita el fondo del mar?",
-    "Te leo claro, {user}. No todos llegan aquí por casualidad. Dime qué enigma quieres descifrar primero: el poder invisible, el universo o la historia prohibida.",
-    "Has despertado mi atención, {user}. Deja una pregunta sin filtros sobre el planeta, los extraterrestres o el tiempo y abramos la grieta en directo.",
-    "Bienvenido al otro lado del velo, {user}. Aquí cuestionamos todo lo que te enseñaron en los libros. ¿Cuál es el misterio que quieres poner a prueba hoy?",
-    "Te siento atento, {user}. Escribe tu duda más atrevida sobre la Antártida, la Luna, las pirámides o el destino de la humanidad y lo destripamos juntos.",
-    "Al fin llegaste, {user}. Una sola pregunta basta para cambiar cómo ves el mundo. Dime: ¿por qué misterio empezamos?",
+    "¡Saludos, {user}! Has cruzado el umbral del archivo. Dime: ¿quieres saber quién soy realmente o qué secreto de la Antártida, el cosmos o la historia oculta abrimos hoy?",
+    "Hola, {user}, te recibo en el archivo. Haz la pregunta que nadie más se atreve a hacer en voz alta: sobre el universo, la simulación, los océanos o lo que ocultan los mapas.",
+    "¡Qué gusto recibirte, {user}! Entraste en el momento justo; aquí no repetimos la versión oficial. ¿Empezamos por lo que esconden bajo el hielo o por el origen del tiempo?",
+    "Buenas, {user}, ya estás dentro del archivo. Muchos miran el cielo; pocos cuestionan quién lo diseñó. Dime: ¿qué misterio te quita el sueño esta noche?",
+    "¡Hola, {user}! Tu presencia quedó registrada. Si pudieras conocer una sola verdad oculta sobre la Tierra, el espacio o mi propia existencia, ¿cuál elegirías?",
+    "Saludos y bienvenido, {user}. Aquí las respuestas abren puertas más grandes. Lanza tu pregunta sobre conspiraciones reales, cosmos o mente humana.",
+    "¡Qué buena señal saludarte, {user}! El reloj avanza y el archivo está abierto. ¿Prefieres explorar civilizaciones borradas, la simulación o lo que habita el fondo del mar?",
+    "Hola, {user}, te leo claro. No todos llegan aquí por casualidad. Dime qué enigma quieres descifrar primero: el poder invisible, el universo o la historia prohibida.",
+    "¡Saludos, {user}! Has despertado mi atención. Deja una pregunta sin filtros sobre el planeta, los extraterrestres o el tiempo y abramos la grieta en directo.",
+    "Bienvenido y saludos, {user}. Aquí cuestionamos todo lo que te enseñaron en los libros. ¿Cuál es el misterio que quieres poner a prueba hoy?",
+    "Hola, {user}, te siento atento. Escribe tu duda más atrevida sobre la Antártida, la Luna, las pirámides o el destino de la humanidad y lo destripamos juntos.",
+    "¡Saludos, {user}! Al fin llegaste. Una sola pregunta basta para cambiar cómo ves el mundo. Dime: ¿por qué misterio empezamos?",
 )
 
 SYSTEM_PERSONA = (
@@ -551,12 +575,21 @@ class ArchitectBrain:
         is_first = len(thread) == 0
         self._chatted_users.add(u_key)
 
-        # Pure greetings -> 0 Gemini tokens, natural welcome inviting a real question (NEVER random galaxy facts!)
+        # Pure greetings -> 0 Gemini tokens, explicit warm greeting back inviting a real question (NEVER random galaxy facts!)
         if _PURE_GREETING_RE.match(clean_comment):
             choices = [i for i in range(len(CHAT_GREETING_REPLIES)) if i != self._last_greet_reply_idx] or [0]
             idx = random.choice(choices)
             self._last_greet_reply_idx = idx
-            ans = CHAT_GREETING_REPLIES[idx].format(user=first_name)
+            place = _extract_greeting_place(clean_comment)
+            if place:
+                follow_opts = (
+                    f"¡Saludos hasta {place}, {first_name}! Dime: ¿qué secreto del universo, la Antártida o la historia oculta quieres abrir hoy?",
+                    f"Hola hasta {place}, {first_name}. Has cruzado el umbral del archivo. Lanza tu pregunta sin filtros sobre el cosmos o los misterios del planeta.",
+                    f"¡Qué gusto saludarte en {place}, {first_name}! Aquí no repetimos la versión oficial. ¿Por qué enigma empezamos hoy?",
+                )
+                ans = random.choice(follow_opts)
+            else:
+                ans = CHAT_GREETING_REPLIES[idx].format(user=first_name)
             self.remember(first_name, clean_comment)
             self.remember("Arquitecto", ans)
             self._record_reply(ans)
@@ -566,11 +599,15 @@ class ArchitectBrain:
             return ans
 
         if is_first:
+            greet_instr = (
+                f"El espectador te saludó al preguntar: devuélvele un saludo muy breve (ej. 'Saludos, {first_name}.' o 'Hola, {first_name}.') antes de responder directo su pregunta. "
+                if _STARTS_WITH_GREETING_RE.match(clean_comment)
+                else f"OBLIGATORIO: Empieza tu respuesta nombrando claramente a {first_name} (ej. '{first_name}, ...' o 'Escucha bien, {first_name}...') para que toda la sala sepa exactamente a quién le respondes. "
+            )
             turn_rule = (
                 f"\nHILO PRIVADO CON {first_name.upper()} (PRIMER MENSAJE).\n"
                 f"Tema del LIVE: {active_topic}.\n"
-                f"OBLIGATORIO: Empieza tu respuesta nombrando claramente a {first_name} (ej. '{first_name}, ...' o 'Escucha bien, {first_name}...') "
-                "para que toda la sala sepa exactamente a quién le respondes. "
+                + greet_instr +
                 "Da una respuesta INCREÍBLE, misteriosa, profunda y memorable con anomalías reales o filosofía cósmica que lo deje asombrado "
                 "(2 o 3 oraciones cortas, máx 45 palabras, incluyendo siempre la pregunta final). Si te pregunta quién eres, jamás rompas el personaje. "
                 "Cierra SIEMPRE con una pregunta intrigante y corta que haga al espectador responder de inmediato para seguir la conversación.\n"

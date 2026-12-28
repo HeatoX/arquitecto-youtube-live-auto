@@ -42,12 +42,26 @@
     box-shadow: none;
   }
 
-  /* ── 3-State Synchronized Real AI Video Stage ── */
+  /* ── 3-State Synchronized Real AI Video Stage + Time-Space Realm Layers ── */
   #video-stage {
     position: absolute; inset: 0;
     width: 100%; height: 100%;
     background: #020306;
     overflow: hidden;
+    transform-origin: 50% 48%;
+    animation: stageBreathe 18s ease-in-out infinite alternate;
+    transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), filter 0.45s ease;
+    will-change: transform, filter;
+  }
+  @keyframes stageBreathe {
+    0% { transform: scale(1.00) translate(0%, 0%); }
+    50% { transform: scale(1.032) translate(-0.4%, -0.5%); }
+    100% { transform: scale(1.045) translate(0.4%, -0.3%); }
+  }
+  #video-stage.warping {
+    animation: none;
+    transform: scale(1.13);
+    filter: brightness(1.38) contrast(1.12) saturate(1.25);
   }
   #video-stage video {
     position: absolute; inset: 0;
@@ -62,6 +76,10 @@
   #video-stage #vid-idle { opacity: 1; z-index: 1; }
   #video-stage #vid-talk { z-index: 2; }
   #video-stage #vid-power { z-index: 3; }
+  #video-stage .vid-realm {
+    z-index: 4;
+    transition: opacity 0.85s ease-in-out;
+  }
 
   #atmo-fx {
     position: absolute; inset: 0;
@@ -166,6 +184,27 @@
     display: none; font-size: clamp(8.2px, 0.94vh, 10.8px); font-weight: 800;
     color: #fff; background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255,255,255,0.22);
     border-radius: 6px; padding: 2px 6px;
+  }
+  #realm-strip {
+    display: flex; align-items: center; justify-content: flex-start;
+  }
+  #realm-pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    background: rgba(6, 10, 20, 0.72);
+    border: 1px solid rgba(147, 197, 253, 0.42);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: clamp(7.8px, 0.88vh, 10.2px);
+    font-weight: 800;
+    letter-spacing: 0.9px;
+    color: #e0f2fe;
+    backdrop-filter: blur(8px);
+    transition: border-color 0.4s ease, box-shadow 0.4s ease, color 0.4s ease;
+  }
+  #realm-pill.pulse {
+    border-color: #ffe194;
+    color: #fff6d1;
+    box-shadow: 0 0 18px rgba(255, 225, 148, 0.58), 0 0 10px rgba(147, 197, 253, 0.45);
   }
   #clock-bar {
     display: none;
@@ -328,6 +367,8 @@
     <video id="vid-idle" src="/assets/architect_idle.mp4" poster="/assets/architect_cosmic_master.jpg" autoplay muted playsinline loop preload="auto"></video>
     <video id="vid-talk" src="/assets/architect_talk.mp4" muted playsinline loop preload="auto"></video>
     <video id="vid-power" src="/assets/architect_power.mp4" muted playsinline loop preload="auto"></video>
+    <video id="vid-realm-a" class="vid-realm" muted playsinline loop preload="auto"></video>
+    <video id="vid-realm-b" class="vid-realm" muted playsinline loop preload="auto"></video>
   </div>
   <canvas id="atmo-fx"></canvas>
   <div id="vignette"></div>
@@ -348,6 +389,9 @@
     </div>
     <div id="clock-bar">
       <span id="clock-uptime">⏱️ 00:00</span>
+    </div>
+    <div id="realm-strip">
+      <span id="realm-pill">🌀 BIBLIOTECA ETERNA</span>
     </div>
     <div id="elite-ticker">👑 MURO DE LA ÉLITE: <span id="elite-names"></span></div>
     <div id="goal-bar">
@@ -477,11 +521,146 @@
     }, hideMs);
   }
 
-  // ── 3. 3-State Real Video Controller (IDLE / TALK / POWER) ──
+  // ── 3. 3-State Real Video Controller + 6-Realm Time-Space Crossfade ──
+  const videoStage = document.getElementById('video-stage');
   const vidIdle = document.getElementById('vid-idle');
   const vidTalk = document.getElementById('vid-talk');
   const vidPower = document.getElementById('vid-power');
+  const vidRealmA = document.getElementById('vid-realm-a');
+  const vidRealmB = document.getElementById('vid-realm-b');
+  const realmPill = document.getElementById('realm-pill');
   const allVids = [vidIdle, vidTalk, vidPower];
+
+  const REALM_PALETTES = {
+    gold:   { primary: [255, 224, 148], secondary: [186, 220, 255], aura: [255, 224, 138] },
+    amber:  { primary: [255, 190, 92],  secondary: [255, 232, 168], aura: [255, 178, 72] },
+    cosmos: { primary: [255, 210, 132], secondary: [132, 186, 255], aura: [255, 198, 110] },
+    aqua:   { primary: [94, 234, 212],  secondary: [125, 211, 252], aura: [45, 212, 191] },
+    ice:    { primary: [110, 231, 183], secondary: [147, 197, 253], aura: [56, 189, 248] },
+    cyber:  { primary: [103, 232, 249], secondary: [253, 224, 138], aura: [56, 189, 248] },
+  };
+  let activeRealmId = 'library';
+  let activeRealmPalette = 'gold';
+  let activeRealmSlot = null; // null = library base | 'a' | 'b'
+  let warpActive = 0; // 0..1 hyperspace animation intensity
+  let warpRingRadius = 0;
+  const warpStreaks = Array.from({ length: 130 }, () => ({
+    angle: Math.random() * Math.PI * 2,
+    dist: 0.04 + Math.random() * 0.45,
+    spd: 0.9 + Math.random() * 2.1,
+    len: 0.06 + Math.random() * 0.16,
+    warm: Math.random() < 0.55,
+  }));
+
+  function playWarpSound() {
+    if (!audioCtx || !isAudioOwner) return;
+    try {
+      const now = audioCtx.currentTime;
+      const dur = 1.25;
+      // Filtered noise whoosh
+      const bufSize = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) data[i] = Math.random() * 2 - 1;
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.setValueAtTime(1.8, now);
+      bp.frequency.setValueAtTime(180, now);
+      bp.frequency.exponentialRampToValueAtTime(1600, now + 0.42);
+      bp.frequency.exponentialRampToValueAtTime(220, now + dur);
+      const ng = audioCtx.createGain();
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(0.11, now + 0.25);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      noise.connect(bp); bp.connect(ng); ng.connect(audioCtx.destination);
+      noise.start(now); noise.stop(now + dur);
+
+      // Sub-bass swell (55Hz -> 105Hz -> 42Hz)
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(55, now);
+      osc.frequency.exponentialRampToValueAtTime(105, now + 0.42);
+      osc.frequency.exponentialRampToValueAtTime(42, now + dur);
+      const og = audioCtx.createGain();
+      og.gain.setValueAtTime(0.001, now);
+      og.gain.linearRampToValueAtTime(0.15, now + 0.22);
+      og.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(og); og.connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + dur + 0.05);
+    } catch (_) {}
+  }
+
+  function applyRealmVisual(data, animate) {
+    const rid = String((data && data.realm) || 'library');
+    const rname = String((data && data.name) || 'BIBLIOTECA ETERNA').toUpperCase();
+    const videoUrl = String((data && data.video) || '');
+    const posterUrl = String((data && data.poster) || '');
+    const palette = String((data && data.palette) || 'gold');
+
+    activeRealmId = rid;
+    activeRealmPalette = REALM_PALETTES[palette] ? palette : 'gold';
+    if (realmPill) {
+      realmPill.textContent = `🌀 ${rname}`;
+      if (animate) {
+        realmPill.classList.add('pulse');
+        setTimeout(() => realmPill.classList.remove('pulse'), 2200);
+      }
+    }
+
+    if (animate) {
+      warpActive = 1.0;
+      warpRingRadius = 0.02;
+      warpStreaks.forEach(s => { s.dist = 0.03 + Math.random() * 0.22; });
+      if (videoStage) {
+        videoStage.classList.add('warping');
+        setTimeout(() => videoStage.classList.remove('warping'), 760);
+      }
+      const flash = document.getElementById('flash');
+      if (flash) {
+        flash.style.opacity = '0.58';
+        setTimeout(() => (flash.style.opacity = '0'), 320);
+      }
+      playWarpSound();
+      spawnCosmicBurst(90, 1.15);
+    }
+
+    if (rid === 'library' || !videoUrl) {
+      activeRealmSlot = null;
+      vidRealmA.style.opacity = '0';
+      vidRealmB.style.opacity = '0';
+      setTimeout(() => {
+        if (activeRealmSlot === null) {
+          try { vidRealmA.pause(); } catch (_) {}
+          try { vidRealmB.pause(); } catch (_) {}
+        }
+      }, 900);
+      return;
+    }
+
+    const nextSlot = activeRealmSlot === 'a' ? 'b' : 'a';
+    const nextVid = nextSlot === 'a' ? vidRealmA : vidRealmB;
+    const prevVid = nextSlot === 'a' ? vidRealmB : vidRealmA;
+    if (posterUrl) nextVid.poster = posterUrl;
+    if (nextVid.getAttribute('src') !== videoUrl) {
+      nextVid.setAttribute('src', videoUrl);
+      nextVid.load();
+    }
+    const reveal = () => {
+      activeRealmSlot = nextSlot;
+      nextVid.style.opacity = '1';
+      prevVid.style.opacity = '0';
+      setTimeout(() => {
+        if (activeRealmSlot === nextSlot) {
+          try { prevVid.pause(); } catch (_) {}
+        }
+      }, 950);
+    };
+    nextVid.play().then(reveal).catch(() => {
+      reveal();
+    });
+  }
 
   let speaking = false;
   let powerActive = false;
@@ -696,29 +875,61 @@
 
     ctx.clearRect(0, 0, W, H);
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const pal = REALM_PALETTES[activeRealmPalette] || REALM_PALETTES.gold;
     const bx = W * 0.5, by = H * 0.59, br = W * (0.18 + energy * 0.08 + burstPower * 0.14);
     const ba = Math.min(0.42, 0.06 + energy * 0.22 + burstPower * 0.24);
     const bg = ctx.createRadialGradient(bx, by, 0, bx, by, br);
-    bg.addColorStop(0, `rgba(255, 224, 138, ${ba})`);
-    bg.addColorStop(0.55, `rgba(147, 197, 253, ${ba * 0.35})`);
+    bg.addColorStop(0, `rgba(${pal.aura[0]}, ${pal.aura[1]}, ${pal.aura[2]}, ${ba})`);
+    bg.addColorStop(0.55, `rgba(${pal.secondary[0]}, ${pal.secondary[1]}, ${pal.secondary[2]}, ${ba * 0.35})`);
     bg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = bg; ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
 
-    const speedBoost = 1 + energy * 1.4 + burstPower * 2.8;
+    const speedBoost = 1 + energy * 1.4 + burstPower * 2.8 + warpActive * 3.5;
     for (const m of motes) {
       m.y -= m.vy * speedBoost; m.x += Math.sin(t * 0.8 + m.phase) * 0.00028;
       if (m.y < -0.02) { m.y = 1.03; m.x = Math.random(); }
       const tw = 0.55 + 0.45 * Math.sin(t * 3.1 + m.phase);
       const al = Math.min(0.95, m.alpha * tw * (0.8 + energy * 0.5 + burstPower * 0.5));
-      ctx.fillStyle = m.gold ? `rgba(255, 224, 148, ${al})` : `rgba(186, 220, 255, ${al * 0.85})`;
+      const c = m.gold ? pal.primary : pal.secondary;
+      ctx.fillStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${al})`;
       ctx.beginPath(); ctx.arc(m.x * W, m.y * H, m.r, 0, Math.PI * 2); ctx.fill();
     }
+
+    // Hyperspace Time-Warp Tunnel streaks + expanding shockwave ring
+    if (warpActive > 0.01) {
+      warpActive = Math.max(0, warpActive - dt * 0.72);
+      warpRingRadius += dt * 1.35;
+      const cx = W * 0.5, cy = H * 0.5;
+      const maxR = Math.hypot(W, H) * 0.62;
+      for (const s of warpStreaks) {
+        s.dist += dt * s.spd * (0.45 + warpActive * 1.15);
+        if (s.dist > 1.05) s.dist = 0.03 + Math.random() * 0.1;
+        const r1 = s.dist * maxR;
+        const r2 = Math.min(maxR * 1.15, (s.dist + s.len * (0.6 + warpActive)) * maxR);
+        const c = s.warm ? pal.primary : pal.secondary;
+        ctx.strokeStyle = `rgba(${c[0]}, ${c[1]}, ${c[2]}, ${Math.min(0.92, warpActive * 0.95)})`;
+        ctx.lineWidth = 1.2 + warpActive * 2.1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(s.angle) * r1, cy + Math.sin(s.angle) * r1);
+        ctx.lineTo(cx + Math.cos(s.angle) * r2, cy + Math.sin(s.angle) * r2);
+        ctx.stroke();
+      }
+      if (warpRingRadius < 1.25) {
+        ctx.strokeStyle = `rgba(${pal.primary[0]}, ${pal.primary[1]}, ${pal.primary[2]}, ${Math.max(0, warpActive * 0.78)})`;
+        ctx.lineWidth = 3.5 + warpActive * 5;
+        ctx.beginPath();
+        ctx.arc(cx, cy, warpRingRadius * maxR, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+
     for (let i = burstParticles.length - 1; i >= 0; i--) {
       const p = burstParticles[i]; p.life -= dt;
       if (p.life <= 0) { burstParticles.splice(i, 1); continue; }
       p.x += p.vx; p.y += p.vy; p.vx *= 0.968; p.vy *= 0.968;
       const a = Math.max(0, p.life / p.maxLife);
-      ctx.fillStyle = p.gold ? `rgba(255, 226, 146, ${a})` : `rgba(175, 218, 255, ${a})`;
+      const pc = p.gold ? pal.primary : pal.secondary;
+      ctx.fillStyle = `rgba(${pc[0]}, ${pc[1]}, ${pc[2]}, ${a})`;
       ctx.beginPath(); ctx.arc(p.x, p.y, p.r * (0.45 + a * 0.7), 0, Math.PI * 2); ctx.fill();
     }
     ctx.restore();
@@ -813,6 +1024,19 @@
           renderPollOptions(activePollOpts, msg.poll_votes);
         }
         renderWhispers(msg.recent_chat);
+        if (msg.current_realm && msg.current_realm !== activeRealmId) {
+          const rMap = {
+            library: { realm: 'library', name: 'BIBLIOTECA ETERNA', video: '', poster: '/assets/architect_cosmic_master.jpg', palette: 'gold' },
+            egypt: { realm: 'egypt', name: 'ANTIGUO EGIPTO · 2500 a.C.', video: '/assets/realms/realm_egypt.mp4', poster: '/assets/realms/realm_egypt.jpg', palette: 'amber' },
+            cosmos: { realm: 'cosmos', name: 'HORIZONTE DE SUCESOS', video: '/assets/realms/realm_cosmos.mp4', poster: '/assets/realms/realm_cosmos.jpg', palette: 'cosmos' },
+            atlantis: { realm: 'atlantis', name: 'ATLÁNTIDA SUMERGIDA', video: '/assets/realms/realm_atlantis.mp4', poster: '/assets/realms/realm_atlantis.jpg', palette: 'aqua' },
+            antarctica: { realm: 'antarctica', name: 'ANTÁRTIDA PROHIBIDA', video: '/assets/realms/realm_antarctica.mp4', poster: '/assets/realms/realm_antarctica.jpg', palette: 'ice' },
+            future: { realm: 'future', name: 'OBSERVATORIO · AÑO 3000', video: '/assets/realms/realm_future.mp4', poster: '/assets/realms/realm_future.jpg', palette: 'cyber' },
+          };
+          applyRealmVisual(rMap[msg.current_realm] || rMap.library, false);
+        }
+      } else if (msg.type === 'realm_warp') {
+        applyRealmVisual(msg, true);
       } else if (msg.type === 'challenge_close') {
         clearTimeout(chTimer); activePollOpts = [];
         document.getElementById('challenge-card').classList.remove('show');
