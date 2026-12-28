@@ -87,13 +87,13 @@
   #topic-portal {
     position: relative;
     align-self: center;
-    width: min(74%, 340px);
+    width: min(54%, 230px);
     aspect-ratio: 16 / 9;
-    border-radius: 14px;
+    border-radius: 12px;
     overflow: hidden;
     background: rgba(4, 8, 16, 0.88);
     border: 1.5px solid rgba(232, 192, 104, 0.62);
-    box-shadow: 0 10px 36px rgba(0, 0, 0, 0.72), 0 0 22px rgba(232, 192, 104, 0.2);
+    box-shadow: 0 10px 32px rgba(0, 0, 0, 0.72), 0 0 18px rgba(232, 192, 104, 0.2);
     opacity: 0;
     max-height: 0;
     transform: scale(0.94);
@@ -104,7 +104,7 @@
   }
   #topic-portal.show {
     opacity: 1;
-    max-height: 175px;
+    max-height: 115px;
     transform: scale(1);
     border-width: 1.5px;
   }
@@ -134,10 +134,10 @@
     backdrop-filter: blur(6px);
   }
 
-  /* Top Brand + Safe-Zone HUD & Subtitles (leaves bottom 34% 100% clear for native TikTok/YouTube chat!) */
+  /* Top Brand + Ultra-Compact Safe-Zone HUD (subtitles hidden; character & bottom 34% chat stay 100% clear!) */
   #top-bar {
-    position: absolute; top: 15.2%; left: 6.5%; right: 6.5%;
-    display: flex; flex-direction: column; gap: 5px; pointer-events: none; z-index: 12;
+    position: absolute; top: 14.2%; left: 6.5%; right: 6.5%;
+    display: flex; flex-direction: column; gap: 4px; pointer-events: none; z-index: 12;
   }
   body.wide #top-bar { top: 3%; left: 3%; right: auto; width: 42vw; max-width: 560px; }
   .brand-pill {
@@ -205,7 +205,7 @@
     box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
   }
   #challenge-card.show {
-    max-height: 190px; padding: 9px 12px; border-width: 1px;
+    max-height: 140px; padding: 6px 10px; border-width: 1px;
     opacity: 1; transform: translateY(0);
   }
   #ch-head { font-size: clamp(9.5px, 1.14vh, 12.5px); color: var(--gold-bright); font-weight: 800; letter-spacing: 1.4px; }
@@ -263,24 +263,23 @@
   }
   .whisper-pill b { color: #bfdbfe; }
   #question-pill {
+    display: none;
     align-self: flex-start; max-width: 100%;
     background: rgba(12, 14, 22, 0.84); border: 1px solid rgba(232, 192, 104, 0.56);
-    backdrop-filter: blur(10px); border-radius: 10px; padding: 4px 9px;
-    font-size: clamp(9px, 1.05vh, 11.8px); color: var(--gold-bright); font-weight: 700;
+    backdrop-filter: blur(10px); border-radius: 10px; padding: 3px 9px;
+    font-size: clamp(8.8px, 1.0vh, 11.5px); color: var(--gold-bright); font-weight: 700;
     opacity: 0; transition: opacity 0.25s ease;
   }
-  #question-pill.show { opacity: 1; }
+  #question-pill.show { display: inline-flex; opacity: 1; }
   #question-pill.reply-highlight {
     background: linear-gradient(135deg, rgba(16, 26, 46, 0.92), rgba(28, 22, 8, 0.92));
     border: 1.5px solid #ffe194;
     box-shadow: 0 0 18px rgba(147, 197, 253, 0.42), 0 0 10px rgba(255, 225, 148, 0.35);
     color: #fff6d1;
   }
+  /* Subtítulos desactivados para dejar al personaje 100% libre y visible */
   #subtitle-box {
-    background: rgba(4, 7, 14, 0.78); border: 1px solid rgba(232, 192, 104, 0.42);
-    backdrop-filter: blur(12px); border-radius: 13px; padding: 6px 11px 8px;
-    display: flex; flex-direction: column; align-items: center; gap: 4px;
-    min-height: 48px; box-shadow: 0 8px 32px rgba(0, 0, 0, 0.65);
+    display: none !important;
   }
   #voice-eq {
     width: 68%; height: 11px; display: flex; align-items: flex-end; justify-content: center; gap: 3px;
