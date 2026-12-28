@@ -721,8 +721,11 @@ class ArchitectBrain:
         if os.getenv("GEMINI_KEYS_DEDICATED", "0") == "1":
             self.primary_keys = all_keys
             self.reserve_keys = []
+        elif len(all_keys) >= 10:
+            # Partition keys: keep [0:7] untouched for Monopolio Cero & channels; dedicate [7:] (6 keys) to LIVE!
+            self.primary_keys = all_keys[7:]
+            self.reserve_keys = all_keys[:4]
         elif len(all_keys) >= 6:
-            # Partition keys: keep [0:4] untouched for the 10 YouTube channels; dedicate [4:] to LIVE!
             self.primary_keys = all_keys[4:]
             self.reserve_keys = all_keys[:4]
         else:
