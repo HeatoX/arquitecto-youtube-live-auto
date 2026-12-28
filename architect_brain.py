@@ -295,6 +295,286 @@ FALLBACK_IDLE: List[Dict[str, Any]] = [
         "answer_keywords": [],
         "correct_answer": "",
     },
+    {
+        "type": "secret",
+        "headline": "TRATADO ANTÁRTICO 1959",
+        "speech": "Los susurros hablan de bases ocultas y fronteras bajo el hielo. Lo real es que el Tratado Antártico de 1959 congeló todo reclamo militar y prohibió el acceso libre a millones de kilómetros cuadrados. ¿Qué crees que protegen realmente en la Antártida?",
+        "options": ["A) Solo ciencia", "B) Secretos ocultos"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "LAGO VOSTOK SELLADO",
+        "speech": "Bajo cuatro kilómetros de hielo en la Antártida duerme el lago Vostok, aislado de la luz solar desde hace quince millones de años. Es una cápsula del tiempo alienígena en nuestro propio planeta. ¿Te atreverías a abrirlo?",
+        "options": ["A) Sí, abrirlo", "B) Dejarlo sellado"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "EL GRAN ATRACTOR",
+        "speech": "Nuestra galaxia entera, la Vía Láctea, es arrastrada a más de dos millones de kilómetros por hora hacia una anomalía invisible llamada el Gran Atractor. Nadie puede verlo directo porque lo tapa el polvo de nuestra propia galaxia. ¿Qué hay ahí?",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "dilemma",
+        "headline": "HIPÓTESIS SIMULACIÓN",
+        "speech": "Varios físicos de élite señalan que la luz tiene un límite de velocidad como un procesador y la materia se comporta como píxeles cuánticos. Si vivimos en una simulación, ¿preferirías despertar afuera o seguir aquí?",
+        "options": ["A) Despertar afuera", "B) Seguir aquí"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "MAPA DE PIRI REIS",
+        "speech": "En 1513, el almirante otomano Piri Reis dibujó un mapa del mundo con costas que algunos aseguran muestran la Antártida siglos antes de su hallazgo oficial. El almirante afirmó copiarlo de mapas aún más antiguos ya perdidos.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "DERINKUYU SUBTERRÁNEA",
+        "speech": "Bajo el suelo de Turquía se esconde Derinkuyu, una ciudad subterránea de dieciocho pisos con ventilación perfecta capaz de refugiar a veinte mil personas. Nadie sabe con certeza de qué peligro escapaban hace tres mil años.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "TÚNELES BAJO GIZA",
+        "speech": "Bajo las pirámides de Egipto y la Esfinge existen cavidades y túneles aún sin excavar por completo. Los antiguos sacerdotes hablaban de una sala de registros escondida bajo la arena de Giza. ¿Qué guardará esa piedra?",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "EL SONIDO BLOOP",
+        "speech": "En 1997, hidrófonos submarinos captaron un rugido ultra grave en el océano Pacífico tan potente que se oyó a cinco mil kilómetros. Aunque luego se atribuyó al choque de un glaciar, el ochenta por ciento del océano sigue sin explorar.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "ESTRELLA DE TABBY",
+        "speech": "La estrella de Tabby en nuestra galaxia se oscurece de forma brusca e irregular hasta un veintidós por ciento, algo imposible para un planeta normal. Algunos astrónomos llegaron a considerar una megaestructura alienígena rodeando el astro.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "trivia",
+        "headline": "LÍNEAS DE NAZCA",
+        "speech": "En el desierto de Perú hay figuras gigantescas de animales trazadas hace dos mil años que solo cobran sentido completo desde el cielo. ¿Con qué objetivo se dibujaron según la hipótesis más aceptada? A, rituales astronómicos; o B, mapas de carreteras.",
+        "options": ["A) Rituales astronómicos", "B) Mapas de carreteras"],
+        "answer_keywords": ["a", "ritual", "astron"],
+        "correct_answer": "Era A: las líneas de Nazca servían como calendarios y rituales hacia el cielo y el agua.",
+    },
+    {
+        "type": "secret",
+        "headline": "BOSQUE OSCURO CÓSMICO",
+        "speech": "La hipótesis del Bosque Oscuro sugiere que el universo está lleno de civilizaciones avanzadas, pero todas guardan silencio absoluto. Porque en el espacio, cualquier especie que se delate puede ser borrada por otra más antigua.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "CRISTALES DE TIEMPO",
+        "speech": "En laboratorios cuánticos ya se crearon cristales de tiempo: estructuras de materia que cambian de patrón eternamente sin gastar energía adicional, desafiando las reglas clásicas de la física. Es el primer paso hacia una física del futuro.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "ANOMALÍA ATLÁNTICO SUR",
+        "speech": "Sobre parte de Sudamérica y el océano Atlántico existe un punto débil en el escudo magnético de la Tierra. Cuando el telescopio Hubble y los satélites cruzan esa zona, apagan sus sistemas para no quemarse con la radiación.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "dilemma",
+        "headline": "EL EFECTO MANDELA",
+        "speech": "Millones de personas juran recordar detalles exactos de logos, frases y eventos que nunca existieron en los archivos actuales. ¿Crees que es solo falla de memoria humana o un pequeño desajuste en la línea del tiempo?",
+        "options": ["A) Falla de memoria", "B) Grieta temporal"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "MOÁIS ENTERRADOS",
+        "speech": "Todos conocen las famosas cabezas de la Isla de Pascua, pero las excavaciones revelaron algo asombroso: bajo tierra esconden cuerpos completos de hasta diez metros tallados con símbolos aún sin descifrar del todo.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "PROYECTO STARGATE",
+        "speech": "Durante veinte años, la inteligencia estadounidense financió el proyecto Stargate para estudiar la visión remota: la capacidad de describir lugares lejanos solo con la mente. Los archivos hoy están desclasificados y siguen abriendo debate.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "CÁMARA ANECOICA",
+        "speech": "Existe una sala tan silenciosa en la Tierra que el silencio se mide en decibelios negativos. En pocos minutos escuchas tu propia sangre correr y el sistema nervioso de tu cerebro empieza a fabricar alucinaciones.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "RESONANCIA SCHUMANN",
+        "speech": "La Tierra late constantemente con una frecuencia electromagnética natural de siete coma ocho hercios entre la superficie y la ionosfera. Curiosamente coincide con las ondas cerebrales que produce tu mente en calma profunda.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "HONGOS DE CHERNÓBIL",
+        "speech": "Dentro del reactor destruido de Chernóbil los científicos descubrieron hongos oscuros que no mueren con la radiación: se alimentan de ella mediante melanina. La naturaleza siempre encuentra la forma de sobrevivir al apocalipsis.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "VIAJE AL FUTURO REAL",
+        "speech": "Viajar al futuro no es ciencia ficción: los relojes atómicos en satélites GPS avanzan distinto que en la Tierra por la relatividad de Einstein. Si no corrigieran ese desfase temporal cada día, tus mapas fallarían por kilómetros.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "MATERIA OSCURA OCULTA",
+        "speech": "Todo lo que puedes ver —cada planeta, galaxia y estrella brillante— representa apenas el cinco por ciento del universo. El otro noventa y cinco por ciento es materia oscura y energía oscura que atraviesan tu cuerpo ahora mismo.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "ATLÁNTIDA DE PLATÓN",
+        "speech": "Platón escribió hace más de dos mil años sobre la Atlántida, una civilización avanzada tragada por el océano en una sola noche. Aunque la mayoría lo ve como alegoría, cada década se hallan ruinas sumergidas bajo el mar.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "trivia",
+        "headline": "TRIÁNGULO BERMUDAS",
+        "speech": "En el Triángulo de las Bermudas desaparecieron naves sin dejar rastro. Una explicación científica real señala enormes erupciones de gas desde el fondo del mar que quitan flotabilidad en segundos. ¿Qué gas es? A, metano; o B, helio.",
+        "options": ["A) Gas metano", "B) Gas helio"],
+        "answer_keywords": ["a", "metano"],
+        "correct_answer": "Era A: las bolsas de metano abisal pueden reducir la densidad del agua al instante.",
+    },
+    {
+        "type": "secret",
+        "headline": "ALGORITMO DEL DESEO",
+        "speech": "Hoy los algoritmos no solo predicen qué video mirarás: detectan tus pausas de milisegundos para saber qué miedo o curiosidad te mantiene mirando la pantalla. Quien domina tu atención domina tu tiempo.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "dilemma",
+        "headline": "SI NO ESTAMOS SOLOS",
+        "speech": "La agencia espacial ha publicado videos de objetos aéreos que realizan giros imposibles y entran al océano sin salpicar. Si mañana confirmaran contacto extraterrestre oficial, ¿crees que la humanidad uniría fuerzas o entraría en caos?",
+        "options": ["A) Nos uniríamos", "B) Habría caos"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "SALA DE LA ESFINGE",
+        "speech": "Geólogos han señalado marcas de erosión vertical en el recinto de la Esfinge de Egipto que algunos relacionan con lluvias miles de años antes de los faraones. Si fuera cierto, la historia antigua sería mucho más vieja.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "ENTRELAZAMIENTO CUÁNTICO",
+        "speech": "Dos partículas cuánticas entrelazadas pueden afectar su estado de inmediato incluso separadas por millones de años luz, sin que ninguna señal viaje entre ellas. Einstein lo llamó una acción fantasmal a distancia.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "SUEÑOS Y MEMORIA",
+        "speech": "Mientras duermes, tu cerebro desconecta tus músculos para que no actúes tus sueños y consolida tus recuerdos como un archivo nocturno. Nadie en la ciencia ha resuelto por completo por qué la conciencia necesita soñar.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "BÓVEDA POLAR DE SEMILLAS",
+        "speech": "Excavada en la roca congelada del Ártico existe una fortaleza blindada que guarda más de un millón de semillas de todo el planeta. Su propósito es reiniciar la agricultura humana si una catástrofe borra los cultivos.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "HORIZONTE DE SUCESOS",
+        "speech": "Si cayeras hacia un agujero negro, un observador lejano te vería congelarte para siempre en el borde del tiempo, desvaneciéndote en rojo, mientras tú cruzarías hacia una oscuridad donde el espacio y el tiempo cambian de papel.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "trivia",
+        "headline": "EDAD DEL UNIVERSO",
+        "speech": "El universo nació en un estallido primordial que tejió el espacio, el tiempo y las primeras estrellas. ¿Qué edad aproximada calculan hoy los astrónomos para todo el cosmos? A, cuatro mil millones de años; o B, casi catorce mil millones.",
+        "options": ["A) 4 mil millones", "B) 14 mil millones"],
+        "answer_keywords": ["b", "14", "catorce"],
+        "correct_answer": "La respuesta era B: cerca de trece mil ochocientos millones de años de evolución cósmica.",
+    },
+    {
+        "type": "secret",
+        "headline": "LUNA Y LAS MAREAS",
+        "speech": "La Luna se aleja de la Tierra cerca de cuatro centímetros cada año. Dentro de cientos de millones de años ya no habrá eclipses totales de Sol como los que vemos hoy; vivimos en una coincidencia cósmica única.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "CEMENTERIO DE SATÉLITES",
+        "speech": "Cuando las agencias espaciales jubilan una estación gigante, la estrellan en el Punto Nemo, un desierto del océano Pacífico rodeado de nada. Allá abajo descansan cientos de naves espaciales en el fondo abisal.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "dilemma",
+        "headline": "EL FUTURO EN 3000",
+        "speech": "Imagina despertar dentro de mil años en el año 3000. ¿Qué crees que sorprenderá más a nuestros descendientes: que todavía nos movíamos en autos con ruedas o que peleábamos por fronteras en una sola roca?",
+        "options": ["A) Tecnología antigua", "B) Pelear por fronteras"],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
+    {
+        "type": "secret",
+        "headline": "EL SILENCIO DE MARTE",
+        "speech": "En Marte existen cauces secos de ríos antiguos y minerales que solo nacen con agua líquida. Hace miles de millones de años el planeta rojo pudo tener océanos y cielo azul antes de perder su escudo magnético.",
+        "options": [],
+        "answer_keywords": [],
+        "correct_answer": "",
+    },
 ]
 
 
@@ -424,6 +704,7 @@ class ArchitectBrain:
         self._last_domain_idx = -1
         self._recent_replies: List[str] = []
         self._subtopic_deck: List[str] = []
+        self._vigil_deck: List[int] = []
         self.daily_limit = int(daily_limit)
         self.daily_calls = 0
         self.daily_date = time.strftime("%Y-%m-%d")
@@ -799,12 +1080,41 @@ class ArchitectBrain:
             return f"Exacto, {safe_user}. Has visto más allá del velo. Mente despierta en esta sala."
         return None
 
-    def generate_idle_segment(self, active_topic: str, kind: str = "", recent_headlines: Optional[List[str]] = None) -> Dict[str, Any]:
+    def _pick_vigil_segment(self, avoid: List[str]) -> Dict[str, Any]:
+        avoid_set = set(avoid or [])
+        if not self._vigil_deck:
+            self._vigil_deck = list(range(len(FALLBACK_IDLE)))
+            random.shuffle(self._vigil_deck)
+        chosen_idx = None
+        for i in range(len(self._vigil_deck) - 1, -1, -1):
+            idx = self._vigil_deck[i]
+            if FALLBACK_IDLE[idx]["headline"] not in avoid_set:
+                chosen_idx = self._vigil_deck.pop(i)
+                break
+        if chosen_idx is None:
+            self._vigil_deck = list(range(len(FALLBACK_IDLE)))
+            random.shuffle(self._vigil_deck)
+            chosen_idx = self._vigil_deck.pop()
+        picked = dict(FALLBACK_IDLE[chosen_idx])
+        self.remember("Reto", picked["headline"])
+        self._record_reply(f"{picked['headline']}: {picked['speech']}")
+        return picked
+
+    def generate_idle_segment(
+        self,
+        active_topic: str,
+        kind: str = "",
+        recent_headlines: Optional[List[str]] = None,
+        use_ai: bool = True,
+    ) -> Dict[str, Any]:
+        avoid = (recent_headlines or [])[-30:]
+        if not use_ai:
+            return self._pick_vigil_segment(avoid)
+
         # Weighted ~67% captivating science facts / cosmic secrets / mysteries + ~33% interactive A/B trivias/dilemmas
         target_kind = kind or random.choice(["secret", "secret", "science_fact", "mystery", "trivia", "dilemma"])
         domain = self._pick_domain(active_topic)
         seed = self._next_subtopic_seed()
-        avoid = (recent_headlines or [])[-16:]
         is_quiz = target_kind in ("trivia", "dilemma", "challenge")
         opt_rule = (
             '"options": ["A) Opción corta (máx 4 palabras)", "B) Opción corta (máx 4 palabras)"], '
@@ -815,7 +1125,7 @@ class ArchitectBrain:
             f"Genera 1 intervención fascinante tipo '{target_kind}' para un LIVE interactivo.\n"
             f"Dominio: {domain}.\n"
             f"Tema específico OBLIGATORIO para este turno: {seed}.\n"
-            f"Titulares recientes a NO repetir jamás: {avoid}.\n"
+            f"Titulares recientes a NO repetir jamás: {avoid[-16:]}.\n"
             f"{self._anti_repeat_block()}"
             f"{self._memory_block()}"
             "Devuelve SOLO JSON válido con esta estructura exacta:\n"
@@ -842,11 +1152,7 @@ class ArchitectBrain:
                     return data
             except Exception as exc:
                 logger.debug("Parse JSON idle fallback: %s", exc)
-        picks = [s for s in FALLBACK_IDLE if s["headline"] not in avoid] or FALLBACK_IDLE
-        picked = dict(random.choice(picks))
-        self.remember("Reto", picked["headline"])
-        self._record_reply(f"{picked['headline']}: {picked['speech']}")
-        return picked
+        return self._pick_vigil_segment(avoid)
 
 
 async def _edge_tts_to_file(text: str, out_path: Path, voice: str) -> None:

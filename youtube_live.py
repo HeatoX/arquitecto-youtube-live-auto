@@ -163,6 +163,27 @@ def verify_youtube_channel() -> Dict[str, Any]:
         return {"ok": False, "error": str(exc)[:140]}
 
 
+def fetch_concurrent_viewers(video_id: str) -> Optional[int]:
+    """Consulta el número real de espectadores concurrentes en YouTube LIVE (1 unidad de cuota)."""
+    if not video_id:
+        return None
+    yt = _load_yt_service()
+    if yt is None:
+        return None
+    try:
+        res = yt.videos().list(part="liveStreamingDetails", id=video_id).execute()
+        items = res.get("items") or []
+        if not items:
+            return None
+        details = items[0].get("liveStreamingDetails") or {}
+        if "concurrentViewers" in details:
+            return max(0, int(details["concurrentViewers"]))
+        return 0
+    except Exception as exc:
+        logger.debug("fetch_concurrent_viewers aviso (%s): %s", video_id, str(exc)[:90])
+        return None
+
+
 def resolve_live_video_id(target: str) -> Optional[str]:
     """Resuelve un handle (@MONOPOLIOCERO), URL o Video ID al video_id activo en vivo."""
     t = (target or "").strip()

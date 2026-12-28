@@ -41,6 +41,7 @@
         <span id="tt-badge" class="badge">TikTok: OFF</span>
         <span id="yt-badge" class="badge">YouTube: OFF</span>
         <span id="spk-badge" class="badge">En reposo</span>
+        <span id="ai-mode-badge" class="badge">🌙 Vigilia (0 tokens)</span>
         <span>👁️ <b id="st-view">0</b></span>
         <span>❤️ <b id="st-like">0</b></span>
         <span>💬 <b id="st-msg">0</b></span>
@@ -271,6 +272,12 @@ function connectWS() {
     const sb = document.getElementById('spk-badge');
     sb.textContent = m.is_speaking ? '🎙️ Hablando' : 'En reposo';
     sb.className = 'badge' + (m.is_speaking ? ' warn' : '');
+    const amb = document.getElementById('ai-mode-badge');
+    if (amb) {
+      const isActive = (m.ai_mode === 'active');
+      amb.textContent = isActive ? '⚡ IA Activa' : '🌙 Vigilia (0 tokens)';
+      amb.className = 'badge' + (isActive ? ' on' : '');
+    }
 
     document.getElementById('st-view').textContent = m.viewer_count || 0;
     document.getElementById('st-like').textContent = m.likes || 0;

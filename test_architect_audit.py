@@ -223,6 +223,52 @@ def test_12_viral_mystery_persona() -> None:
     )
 
 
+def test_14_vigil_mode_zero_tokens() -> None:
+    from architect_brain import ArchitectBrain, FALLBACK_IDLE
+    import server
+    headlines = [s["headline"] for s in FALLBACK_IDLE]
+    unique_total = len(set(headlines))
+    bank_ok = (len(FALLBACK_IDLE) >= 45) and (unique_total == len(FALLBACK_IDLE))
+
+    b = ArchitectBrain()
+    before = b.daily_calls
+    seen = []
+    for _ in range(10):
+        seg = b.generate_idle_segment("Modo Omnisciente", "", seen, use_ai=False)
+        seen.append(seg["headline"])
+    used = b.daily_calls - before
+    unique_10 = len(set(seen)) == 10
+
+    now = time.time()
+    old_v = server.STATE["viewer_count"]
+    old_chat = server._last_chat_activity
+    old_aud = server._last_audience_seen_ts
+    try:
+        server.STATE["viewer_count"] = 0
+        server._last_chat_activity = now - 999.0
+        server._last_audience_seen_ts = now - 999.0
+        empty_is_vigil = (not server._has_live_audience(now))
+
+        server.STATE["viewer_count"] = 1
+        viewer_wakes = server._has_live_audience(now)
+
+        server.STATE["viewer_count"] = 0
+        server._last_chat_activity = now - 5.0
+        chat_wakes = server._has_live_audience(now)
+    finally:
+        server.STATE["viewer_count"] = old_v
+        server._last_chat_activity = old_chat
+        server._last_audience_seen_ts = old_aud
+
+    ok = bank_ok and (used == 0) and unique_10 and empty_is_vigil and viewer_wakes and chat_wakes
+    record(
+        14,
+        "Vigil mode (45+ unique bank, 0 Gemini tokens, instant wake)",
+        ok,
+        f"bank={len(FALLBACK_IDLE)} uniq={unique_total} tokens={used} uniq10={unique_10} empty_vigil={empty_is_vigil} viewer_wakes={viewer_wakes} chat_wakes={chat_wakes}",
+    )
+
+
 def main() -> int:
     tests = [
         test_01_compile,
@@ -238,6 +284,7 @@ def main() -> int:
         test_11_xss_and_notranslate,
         test_12_viral_mystery_persona,
         test_13_realms_assets_and_detection,
+        test_14_vigil_mode_zero_tokens,
     ]
     for fn in tests:
         try:

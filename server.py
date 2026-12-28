@@ -32,7 +32,7 @@ from pydantic import BaseModel
 
 from architect_brain import ArchitectBrain, _first_name, is_safe_message, synthesize_architect_voice
 from visual_director import fetch_topic_visual
-from youtube_live import YouTubeLiveListener, verify_youtube_channel
+from youtube_live import YouTubeLiveListener, fetch_concurrent_viewers, verify_youtube_channel
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(name)s: %(message)s", datefmt="%H:%M:%S")
 logger = logging.getLogger("Arquitecto.Server")
@@ -120,6 +120,9 @@ LIKE_MILESTONE_STEP = 500
 JOIN_GREET_COOLDOWN_SEC = 45.0
 JOIN_FRESH_WINDOW_SEC = 12.0
 IDLE_STORY_SEC = 5.5
+VIGIL_IDLE_SEC = 24.0
+AUDIENCE_WAKE_HOLD_SEC = 180.0
+YT_VIEWER_POLL_SEC = 30.0
 CHAT_CONVERSATION_HOLD_SEC = 45.0
 CONNECT_WARMUP_SEC = 3.5
 CLOUD_LIVE_MODE = os.getenv("CLOUD_LIVE_MODE", "0") == "1"
@@ -136,6 +139,10 @@ _seen_events: Dict[str, float] = {}
 _poll_voters: Set[str] = set()
 _last_join_greet_ts: float = 0.0
 _last_chat_activity: float = 0.0
+_last_audience_seen_ts: float = 0.0
+_last_yt_viewer_poll: float = 0.0
+_tt_viewers: int = 0
+_yt_viewers: int = 0
 _last_realm_change_ts: float = time.time()
 _realm_deck: List[str] = []
 _tiktok_connected_at: float = 0.0
@@ -253,6 +260,7 @@ STATE: Dict[str, Any] = {
     "recent_headlines": [],
     "is_speaking": False,
     "active_speech_id": None,
+    "ai_mode": "vigil",
     "current_realm": "library",
     "current_realm_name": "BIBLIOTECA ETERNA",
     "event_log": [],
@@ -414,6 +422,7 @@ async def _broadcast_state() -> None:
         "recent_chat": STATE["recent_chat"][-2:],
         "poll_votes": STATE["poll_votes"],
         "is_speaking": STATE["is_speaking"],
+        "ai_mode": STATE["ai_mode"],
         "current_realm": STATE["current_realm"],
         "current_realm_name": STATE["current_realm_name"],
         "ai_quota": brain.get_quota_stats(),
@@ -628,13 +637,26 @@ async def _apply_gift_progress(user: str, count: int, tier: str) -> None:
     _save_session_state()
 
 
+def _has_live_audience(now: Optional[float] = None) -> bool:
+    t = time.time() if now is None else now
+    if int(STATE.get("viewer_count") or 0) >= 1:
+        return True
+    if (t - _last_chat_activity) < AUDIENCE_WAKE_HOLD_SEC:
+        return True
+    if (t - _last_audience_seen_ts) < AUDIENCE_WAKE_HOLD_SEC:
+        return True
+    return False
+
+
 async def _handle_incoming_comment(user: str, comment: str, platform: str = "TT") -> None:
-    global _last_chat_activity
+    global _last_chat_activity, _last_audience_seen_ts
     if not is_safe_message(comment):
         return
     if _is_duplicate_event(f"{platform}:chat:{user.lower()}:{comment.lower()}", window_sec=600.0):
         return
-    _last_chat_activity = time.time()
+    now_ts = time.time()
+    _last_chat_activity = now_ts
+    _last_audience_seen_ts = now_ts
     STATE["stats"]["messages"] += 1
     _record_joiner(user)
     _greeted_users.add(user.lower())
@@ -795,12 +817,13 @@ async def _worker_loop() -> None:
                     STATE["active_topic"],
                     item.get("challenge_kind", ""),
                     STATE["recent_headlines"],
+                    bool(item.get("use_ai", True)),
                 )
                 if not _queue.empty() or (time.time() - _last_chat_activity) < CHAT_CONVERSATION_HOLD_SEC:
                     logger.info("[QUEUE] Reto recién generado descartado para responder de inmediato al espectador.")
                     continue
                 STATE["recent_headlines"].append(seg["headline"])
-                STATE["recent_headlines"] = STATE["recent_headlines"][-16:]
+                STATE["recent_headlines"] = STATE["recent_headlines"][-30:]
                 opts = seg.get("options") or []
                 is_quiz = bool(opts)
                 if is_quiz:
@@ -832,13 +855,36 @@ async def _worker_loop() -> None:
 
 
 async def _idle_loop() -> None:
-    global _last_join_greet_ts
+    global _last_join_greet_ts, _last_yt_viewer_poll, _yt_viewers, _last_audience_seen_ts
     await asyncio.sleep(6)
     while True:
         await asyncio.sleep(1.5)
         if not (STATE["tiktok_connected"] or STATE["youtube_connected"] or (CLOUD_LIVE_MODE and STATE["youtube_want_connect"])):
             continue
         now = time.time()
+
+        # Lightweight YouTube concurrent viewer check every 30s (1 quota unit)
+        if STATE["youtube_connected"] and STATE["youtube_video_id"] and (now - _last_yt_viewer_poll) >= YT_VIEWER_POLL_SEC:
+            _last_yt_viewer_poll = now
+            yv = await asyncio.to_thread(fetch_concurrent_viewers, STATE["youtube_video_id"])
+            if yv is not None:
+                _yt_viewers = max(0, int(yv))
+                total_v = _tt_viewers + _yt_viewers
+                if total_v != STATE["viewer_count"]:
+                    STATE["viewer_count"] = total_v
+                if total_v >= 1:
+                    _last_audience_seen_ts = now
+                await _broadcast_state()
+
+        active_audience = _has_live_audience(now)
+        new_mode = "active" if active_audience else "vigil"
+        if new_mode != STATE["ai_mode"]:
+            STATE["ai_mode"] = new_mode
+            if new_mode == "active":
+                _add_log("system", "⚡ Audiencia en sala -> Modo IA Activa")
+            else:
+                _add_log("system", "🌙 Sala vacía -> Modo Vigilia (0 tokens Gemini)")
+            await _broadcast_state()
 
         ch = STATE.get("active_challenge")
         if ch and ch.get("expires_at", 0) <= now and not STATE["is_speaking"]:
@@ -885,9 +931,10 @@ async def _idle_loop() -> None:
             await _switch_realm("next", reason="auto")
         if (now - _last_chat_activity) < CHAT_CONVERSATION_HOLD_SEC:
             continue
-        if (now - STATE["last_activity"]) >= IDLE_STORY_SEC:
+        idle_wait = IDLE_STORY_SEC if active_audience else VIGIL_IDLE_SEC
+        if (now - STATE["last_activity"]) >= idle_wait:
             STATE["last_activity"] = now
-            await _enqueue(5, {"kind": "challenge", "challenge_kind": ""})
+            await _enqueue(5, {"kind": "challenge", "challenge_kind": "", "use_ai": active_audience})
 
 
 def _classify_gift_tier(gift_name: str, diamond_count: int = 0) -> str:
@@ -945,6 +992,9 @@ async def _run_tiktok_listener(handle: str) -> None:
 
         @client.on(DisconnectEvent)
         async def on_disconnect(_ev: Any) -> None:
+            global _tt_viewers
+            _tt_viewers = 0
+            STATE["viewer_count"] = _tt_viewers + _yt_viewers
             STATE["tiktok_connected"] = False
             _add_log("system", f"Desconectado de TikTok @{clean}")
             if not STATE["tiktok_want_connect"] and not STATE["youtube_connected"]:
@@ -954,9 +1004,14 @@ async def _run_tiktok_listener(handle: str) -> None:
 
         @client.on(RoomUserSeqEvent)
         async def on_viewers(ev: Any) -> None:
+            global _tt_viewers, _last_audience_seen_ts
             cnt = int(getattr(ev, "m_total", 0) or getattr(ev, "total_user", 0) or getattr(ev, "total", 0) or 0)
-            if cnt != STATE["viewer_count"]:
-                STATE["viewer_count"] = cnt
+            _tt_viewers = max(0, cnt)
+            total_v = _tt_viewers + _yt_viewers
+            if total_v >= 1:
+                _last_audience_seen_ts = time.time()
+            if total_v != STATE["viewer_count"]:
+                STATE["viewer_count"] = total_v
                 await _broadcast_state()
 
         @client.on(LikeEvent)
@@ -987,6 +1042,7 @@ async def _run_tiktok_listener(handle: str) -> None:
 
         @client.on(GiftEvent)
         async def on_gift(ev: Any) -> None:
+            global _last_audience_seen_ts
             gift = getattr(ev, "gift", None) or getattr(ev, "m_gift", None)
             if getattr(gift, "streakable", False) and getattr(ev, "streaking", False):
                 return
@@ -996,6 +1052,7 @@ async def _run_tiktok_listener(handle: str) -> None:
             user = _extract_username(ev, "aliado")
             if _is_duplicate_event(f"gift:{user.lower()}:{gift_name}:{count}", window_sec=2.5):
                 return
+            _last_audience_seen_ts = time.time()
             _record_joiner(user)
             tier = _classify_gift_tier(gift_name, diamonds * count)
             STATE["stats"]["gifts"] += count
@@ -1005,11 +1062,13 @@ async def _run_tiktok_listener(handle: str) -> None:
 
         @client.on(FollowEvent)
         async def on_follow(ev: Any) -> None:
+            global _last_audience_seen_ts
             if (time.time() - _tiktok_connected_at) < CONNECT_WARMUP_SEC:
                 return
             user = _extract_username(ev, "iniciado")
             if _is_duplicate_event(f"follow:{user.lower()}", window_sec=10.0):
                 return
+            _last_audience_seen_ts = time.time()
             _record_joiner(user)
             _greeted_users.add(user.lower())
             _pending_joins[:] = [(u, ts) for (u, ts) in _pending_joins if u.lower() != user.lower()]
@@ -1022,6 +1081,7 @@ async def _run_tiktok_listener(handle: str) -> None:
         if JoinEvent is not None:
             @client.on(JoinEvent)
             async def on_join(ev: Any) -> None:
+                global _last_audience_seen_ts
                 if (time.time() - _tiktok_connected_at) < CONNECT_WARMUP_SEC:
                     return
                 user = _extract_username(ev, "")
@@ -1029,6 +1089,7 @@ async def _run_tiktok_listener(handle: str) -> None:
                     return
                 if _is_duplicate_event(f"join:{user.lower()}", window_sec=12.0):
                     return
+                _last_audience_seen_ts = time.time()
                 _record_joiner(user)
                 if user.lower() not in _greeted_users and not any(u.lower() == user.lower() for (u, _ts) in _pending_joins):
                     if len(_pending_joins) >= 20:
@@ -1040,11 +1101,13 @@ async def _run_tiktok_listener(handle: str) -> None:
         if ShareEvent is not None:
             @client.on(ShareEvent)
             async def on_share(ev: Any) -> None:
+                global _last_audience_seen_ts
                 if (time.time() - _tiktok_connected_at) < CONNECT_WARMUP_SEC:
                     return
                 user = _extract_username(ev, "mensajero")
                 if _is_duplicate_event(f"share:{user.lower()}", window_sec=10.0):
                     return
+                _last_audience_seen_ts = time.time()
                 STATE["stats"]["shares"] += 1
                 _add_log("system", f"🔗 [TT] {user} compartió el LIVE")
                 await _broadcast_state()
@@ -1087,6 +1150,9 @@ async def _start_youtube_listener(target: str) -> None:
         await _broadcast_state()
 
     async def on_yt_disconnect(_vid: str) -> None:
+        global _yt_viewers
+        _yt_viewers = 0
+        STATE["viewer_count"] = _tt_viewers + _yt_viewers
         STATE["youtube_connected"] = False
         STATE["youtube_video_id"] = ""
         if not STATE["youtube_want_connect"] and not STATE["tiktok_connected"]:
@@ -1098,8 +1164,10 @@ async def _start_youtube_listener(target: str) -> None:
         await _handle_incoming_comment(user, msg, platform="YT")
 
     async def on_yt_superchat(user: str, amount_str: str, msg: str, tier: str) -> None:
+        global _last_audience_seen_ts
         if _is_duplicate_event(f"yt_sc:{user.lower()}:{amount_str}:{msg[:24]}", window_sec=10.0):
             return
+        _last_audience_seen_ts = time.time()
         STATE["stats"]["gifts"] += 1
         _record_joiner(user)
         _add_log("gift", f"💲 [YT] Super Chat {amount_str} de {user}: {msg[:60]}")
@@ -1276,11 +1344,13 @@ async def api_state():
 
 @app.post("/api/sim/chat")
 async def sim_chat(body: ChatIn):
-    global _last_chat_activity
+    global _last_chat_activity, _last_audience_seen_ts
     if not is_safe_message(body.comment):
         return JSONResponse({"ok": False, "error": "Mensaje filtrado por seguridad"}, status_code=400)
     plat = "YT" if str(body.platform).upper() == "YT" else "TT"
-    _last_chat_activity = time.time()
+    now_ts = time.time()
+    _last_chat_activity = now_ts
+    _last_audience_seen_ts = now_ts
     STATE["stats"]["messages"] += 1
     _record_joiner(body.user)
     _push_recent_chat(body.user, body.comment, platform=plat)
@@ -1301,6 +1371,8 @@ async def sim_chat(body: ChatIn):
 
 @app.post("/api/sim/gift")
 async def sim_gift(body: GiftIn):
+    global _last_audience_seen_ts
+    _last_audience_seen_ts = time.time()
     tier = body.tier if body.tier in ("small", "medium", "epic", "legendary") else _classify_gift_tier(body.gift)
     cnt = max(1, min(99, body.count))
     STATE["stats"]["gifts"] += cnt
@@ -1312,6 +1384,8 @@ async def sim_gift(body: GiftIn):
 
 @app.post("/api/sim/superchat")
 async def sim_superchat(body: SuperChatIn):
+    global _last_audience_seen_ts
+    _last_audience_seen_ts = time.time()
     tier = body.tier if body.tier in ("small", "medium", "epic", "legendary") else "epic"
     STATE["stats"]["gifts"] += 1
     _record_joiner(body.user)
@@ -1323,6 +1397,8 @@ async def sim_superchat(body: SuperChatIn):
 
 @app.post("/api/sim/follow")
 async def sim_follow(body: FollowIn):
+    global _last_audience_seen_ts
+    _last_audience_seen_ts = time.time()
     STATE["stats"]["followers"] += 1
     _add_log("follow", f"❤️ [TT] Nuevo seguidor: {body.user}")
     await _broadcast_state()
@@ -1332,6 +1408,8 @@ async def sim_follow(body: FollowIn):
 
 @app.post("/api/sim/share")
 async def sim_share(body: ShareIn):
+    global _last_audience_seen_ts
+    _last_audience_seen_ts = time.time()
     STATE["stats"]["shares"] += 1
     _add_log("system", f"🔗 [TT] {body.user} compartió el LIVE")
     await _broadcast_state()
@@ -1402,7 +1480,7 @@ async def director_clear_queue():
 
 @app.post("/api/director/challenge")
 async def director_challenge(body: ChallengeIn):
-    await _enqueue(1, {"kind": "challenge", "challenge_kind": body.kind})
+    await _enqueue(1, {"kind": "challenge", "challenge_kind": body.kind, "use_ai": True})
     await _broadcast_state()
     return {"ok": True, "kind": body.kind}
 
