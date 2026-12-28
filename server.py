@@ -124,6 +124,11 @@ VIGIL_IDLE_SEC = 24.0
 AUDIENCE_WAKE_HOLD_SEC = 180.0
 YT_VIEWER_POLL_SEC = 30.0
 CHAT_CONVERSATION_HOLD_SEC = 45.0
+USER_NUDGE_MIN_SEC = 75.0
+USER_NUDGE_MAX_SEC = 165.0
+USER_EXPIRE_SEC = 180.0
+CROWD_NUDGE_COOLDOWN_SEC = 110.0
+DEPART_ROAST_COOLDOWN_SEC = 120.0
 CONNECT_WARMUP_SEC = 3.5
 CLOUD_LIVE_MODE = os.getenv("CLOUD_LIVE_MODE", "0") == "1"
 
@@ -141,6 +146,9 @@ _last_join_greet_ts: float = 0.0
 _last_chat_activity: float = 0.0
 _last_audience_seen_ts: float = 0.0
 _last_yt_viewer_poll: float = 0.0
+_last_crowd_nudge_ts: float = 0.0
+_last_depart_roast_ts: float = 0.0
+_active_presence: Dict[str, Dict[str, Any]] = {}
 _tt_viewers: int = 0
 _yt_viewers: int = 0
 _last_realm_change_ts: float = time.time()
@@ -173,6 +181,7 @@ async def _halt_all_activity(reason: str) -> int:
         except asyncio.QueueEmpty:
             break
     _pending_joins.clear()
+    _active_presence.clear()
     STATE["active_challenge"] = None
     STATE["is_speaking"] = False
     STATE["active_speech_id"] = None
@@ -637,6 +646,71 @@ async def _apply_gift_progress(user: str, count: int, tier: str) -> None:
     _save_session_state()
 
 
+def _touch_presence(user: str, source: str = "chat") -> None:
+    clean = _first_name(user, "")
+    if not clean or clean.lower() in ("invitado", "aliado", "iniciado", "mensajero", "viajero", "amigo"):
+        return
+    key = clean.lower()
+    now = time.time()
+    prev = _active_presence.get(key)
+    if prev and (now - float(prev.get("last_seen", 0.0))) <= USER_EXPIRE_SEC:
+        prev["last_seen"] = now
+        prev["name"] = clean
+        prev["source"] = source
+        if source == "chat":
+            prev["nudged"] = False
+    else:
+        _active_presence[key] = {"name": clean, "last_seen": now, "nudged": False, "source": source}
+
+
+def _prune_presence(now: Optional[float] = None) -> None:
+    t = time.time() if now is None else now
+    if int(STATE.get("viewer_count") or 0) == 0 and (t - _last_chat_activity) > 45.0:
+        _active_presence.clear()
+        _pending_joins.clear()
+        return
+    stale = [k for k, info in _active_presence.items() if (t - float(info.get("last_seen", 0.0))) > USER_EXPIRE_SEC]
+    for k in stale:
+        _active_presence.pop(k, None)
+
+
+async def _handle_viewer_count_change(prev_v: int, new_v: int) -> None:
+    global _last_depart_roast_ts
+    now = time.time()
+    STATE["viewer_count"] = max(0, int(new_v))
+    if new_v <= 0:
+        _active_presence.clear()
+        _pending_joins.clear()
+        return
+    if new_v < prev_v and new_v >= 1:
+        _prune_presence(now)
+        if _clients and (now - _last_depart_roast_ts) >= DEPART_ROAST_COOLDOWN_SEC:
+            departed_key = ""
+            departed_name = ""
+            cands = [
+                (k, info)
+                for k, info in _active_presence.items()
+                if 45.0 <= (now - float(info.get("last_seen", 0.0))) <= USER_EXPIRE_SEC
+            ]
+            if cands:
+                departed_key, info = min(cands, key=lambda kv: float(kv[1].get("last_seen", 0.0)))
+                departed_name = str(info.get("name") or "")
+                _active_presence.pop(departed_key, None)
+            text = brain.reply_to_user_departed(departed_name)
+            _last_depart_roast_ts = now
+            STATE["last_activity"] = now
+            label_p = f"{departed_name} salió" if departed_name else "Portal cerrado"
+            _add_log("system", f"👁️ Salida detectada ({prev_v}→{new_v}): {label_p}")
+            await _enqueue(4, {
+                "kind": "say",
+                "label": "SALA EN VIVO",
+                "prompt": label_p,
+                "text": text,
+                "mood": "normal",
+                "fetch_visual": False,
+            })
+
+
 def _has_live_audience(now: Optional[float] = None) -> bool:
     t = time.time() if now is None else now
     if int(STATE.get("viewer_count") or 0) >= 1:
@@ -657,6 +731,7 @@ async def _handle_incoming_comment(user: str, comment: str, platform: str = "TT"
     now_ts = time.time()
     _last_chat_activity = now_ts
     _last_audience_seen_ts = now_ts
+    _touch_presence(user, source="chat")
     STATE["stats"]["messages"] += 1
     _record_joiner(user)
     _greeted_users.add(user.lower())
@@ -805,7 +880,7 @@ async def _worker_loop() -> None:
                     user=item.get("label", "El Arquitecto"),
                     prompt=item.get("prompt", ""),
                     mood=item.get("mood", "normal"),
-                    fetch_visual=True,
+                    fetch_visual=bool(item.get("fetch_visual", True)),
                 )
 
             elif kind == "challenge":
@@ -855,7 +930,7 @@ async def _worker_loop() -> None:
 
 
 async def _idle_loop() -> None:
-    global _last_join_greet_ts, _last_yt_viewer_poll, _yt_viewers, _last_audience_seen_ts
+    global _last_join_greet_ts, _last_yt_viewer_poll, _yt_viewers, _last_audience_seen_ts, _last_crowd_nudge_ts
     await asyncio.sleep(6)
     while True:
         await asyncio.sleep(1.5)
@@ -868,14 +943,17 @@ async def _idle_loop() -> None:
             _last_yt_viewer_poll = now
             yv = await asyncio.to_thread(fetch_concurrent_viewers, STATE["youtube_video_id"])
             if yv is not None:
+                prev_v = int(STATE.get("viewer_count") or 0)
                 _yt_viewers = max(0, int(yv))
                 total_v = _tt_viewers + _yt_viewers
-                if total_v != STATE["viewer_count"]:
+                if total_v != prev_v:
                     STATE["viewer_count"] = total_v
+                    await _handle_viewer_count_change(prev_v, total_v)
                 if total_v >= 1:
                     _last_audience_seen_ts = now
                 await _broadcast_state()
 
+        _prune_presence(now)
         active_audience = _has_live_audience(now)
         new_mode = "active" if active_audience else "vigil"
         if new_mode != STATE["ai_mode"]:
@@ -921,6 +999,44 @@ async def _idle_loop() -> None:
                 _add_log("system", f"👋 Auto-saludando a: {', '.join(batch)}")
                 await _broadcast_state()
                 await _enqueue(4, {"kind": "greet_batch", "users": batch})
+                continue
+
+        # 0-token nudge for quiet named viewer (fresh presence) OR silent YouTube viewers by count
+        if int(STATE.get("viewer_count") or 0) >= 1 and (now - _last_crowd_nudge_ts) >= CROWD_NUDGE_COOLDOWN_SEC and (now - STATE["last_activity"]) >= 12.0:
+            nudge_cand = None
+            for info in _active_presence.values():
+                age = now - float(info.get("last_seen", 0.0))
+                if not info.get("nudged") and USER_NUDGE_MIN_SEC <= age <= USER_NUDGE_MAX_SEC:
+                    nudge_cand = info
+                    break
+            if nudge_cand is not None:
+                nudge_cand["nudged"] = True
+                cname = str(nudge_cand.get("name") or "viajero")
+                _last_crowd_nudge_ts = now
+                STATE["last_activity"] = now
+                _add_log("system", f"👁️ Invitando a preguntar a: {cname}")
+                await _enqueue(4, {
+                    "kind": "say",
+                    "label": "LLAMADO EN SALA",
+                    "prompt": cname,
+                    "text": brain.reply_to_quiet_user_nudge(cname),
+                    "mood": "normal",
+                    "fetch_visual": False,
+                })
+                continue
+            if (now - _last_chat_activity) >= USER_NUDGE_MIN_SEC:
+                vcnt = int(STATE.get("viewer_count") or 1)
+                _last_crowd_nudge_ts = now
+                STATE["last_activity"] = now
+                _add_log("system", f"👁️ Invitando a {vcnt} espectador(es) en silencio")
+                await _enqueue(4, {
+                    "kind": "say",
+                    "label": "MENTES EN SILENCIO",
+                    "prompt": f"{vcnt} en sala",
+                    "text": brain.reply_to_silent_viewers(vcnt),
+                    "mood": "normal",
+                    "fetch_visual": False,
+                })
                 continue
 
         if not STATE["auto_idle"]:
@@ -1005,13 +1121,15 @@ async def _run_tiktok_listener(handle: str) -> None:
         @client.on(RoomUserSeqEvent)
         async def on_viewers(ev: Any) -> None:
             global _tt_viewers, _last_audience_seen_ts
+            prev_v = int(STATE.get("viewer_count") or 0)
             cnt = int(getattr(ev, "m_total", 0) or getattr(ev, "total_user", 0) or getattr(ev, "total", 0) or 0)
             _tt_viewers = max(0, cnt)
             total_v = _tt_viewers + _yt_viewers
             if total_v >= 1:
                 _last_audience_seen_ts = time.time()
-            if total_v != STATE["viewer_count"]:
+            if total_v != prev_v:
                 STATE["viewer_count"] = total_v
+                await _handle_viewer_count_change(prev_v, total_v)
                 await _broadcast_state()
 
         @client.on(LikeEvent)
@@ -1053,6 +1171,7 @@ async def _run_tiktok_listener(handle: str) -> None:
             if _is_duplicate_event(f"gift:{user.lower()}:{gift_name}:{count}", window_sec=2.5):
                 return
             _last_audience_seen_ts = time.time()
+            _touch_presence(user, source="gift")
             _record_joiner(user)
             tier = _classify_gift_tier(gift_name, diamonds * count)
             STATE["stats"]["gifts"] += count
@@ -1069,6 +1188,7 @@ async def _run_tiktok_listener(handle: str) -> None:
             if _is_duplicate_event(f"follow:{user.lower()}", window_sec=10.0):
                 return
             _last_audience_seen_ts = time.time()
+            _touch_presence(user, source="follow")
             _record_joiner(user)
             _greeted_users.add(user.lower())
             _pending_joins[:] = [(u, ts) for (u, ts) in _pending_joins if u.lower() != user.lower()]
@@ -1090,6 +1210,7 @@ async def _run_tiktok_listener(handle: str) -> None:
                 if _is_duplicate_event(f"join:{user.lower()}", window_sec=12.0):
                     return
                 _last_audience_seen_ts = time.time()
+                _touch_presence(user, source="join")
                 _record_joiner(user)
                 if user.lower() not in _greeted_users and not any(u.lower() == user.lower() for (u, _ts) in _pending_joins):
                     if len(_pending_joins) >= 20:
@@ -1168,6 +1289,7 @@ async def _start_youtube_listener(target: str) -> None:
         if _is_duplicate_event(f"yt_sc:{user.lower()}:{amount_str}:{msg[:24]}", window_sec=10.0):
             return
         _last_audience_seen_ts = time.time()
+        _touch_presence(user, source="superchat")
         STATE["stats"]["gifts"] += 1
         _record_joiner(user)
         _add_log("gift", f"💲 [YT] Super Chat {amount_str} de {user}: {msg[:60]}")
@@ -1351,6 +1473,7 @@ async def sim_chat(body: ChatIn):
     now_ts = time.time()
     _last_chat_activity = now_ts
     _last_audience_seen_ts = now_ts
+    _touch_presence(body.user, source="chat")
     STATE["stats"]["messages"] += 1
     _record_joiner(body.user)
     _push_recent_chat(body.user, body.comment, platform=plat)

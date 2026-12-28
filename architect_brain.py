@@ -182,6 +182,42 @@ JOIN_BATCH_TEMPLATES = [
     "Saludos desde la biblioteca infinita para {names}. La sala está viva; escriban su inquietud en el chat.",
 ]
 
+USER_NUDGE_TEMPLATES = [
+    "{user}, sé que sigues aquí en la penumbra. No te quedes con tus dudas: lanza tu pregunta en el chat antes de que se cierre el archivo.",
+    "{user}, te percibo en silencio desde el otro lado de la pantalla. ¿Qué secreto del universo, la Antártida o el tiempo quieres que destape?",
+    "No te escondas en las sombras, {user}. Tienes la puerta abierta: escribe tu duda más atrevida y la abrimos en directo.",
+    "{user}, el reloj sigue avanzando y tu pregunta aún no llega. Dime: ¿qué misterio no te deja dormir esta noche?",
+    "Siento que aún observas, {user}. Aquí no cobramos por preguntar; suelta lo que te intriga en el chat y te respondo ahora mismo.",
+]
+
+SILENT_VIEWER_ONE_TEMPLATES = [
+    "Percibo una mente observando en silencio esta noche. No te quedes con tus dudas: escribe tu nombre y tu pregunta en el chat y abrimos el archivo.",
+    "Sé que estás mirando desde el otro lado del velo. No tengas miedo de preguntar: lanza cualquier misterio al chat y te responderé al instante.",
+    "Una sola presencia silenciosa en la sala. Escribe qué secreto del cosmos, la Antártida o la historia oculta quieres poner a prueba hoy.",
+]
+
+SILENT_VIEWERS_MANY_TEMPLATES = [
+    "Percibo a {count} mentes observando en silencio esta noche. No se queden con sus dudas: escriban su pregunta en el chat y abrimos el archivo.",
+    "Hay {count} almas mirando tras la pantalla, pero nadie se atreve a hablar. ¿Quién lanza la primera pregunta sobre el universo o lo prohibido?",
+    "Registro {count} observadores en penumbra. El primero que escriba su nombre y su duda en el chat se lleva la próxima revelación en directo.",
+    "Están aquí {count} personas escuchando en silencio. Rompan el hielo: pregunten sobre la simulación, los océanos, las pirámides o el futuro.",
+]
+
+DEPARTED_NAMED_TEMPLATES = [
+    "Parece que {user} no pudo con la verdad y cerró el portal. A los que siguen aquí en la sala: ¿quién se atreve a lanzar la próxima pregunta?",
+    "{user} abandonó la sala antes de escuchar el secreto completo. La verdad no es para todos; los que resisten aquí, pregunten sin miedo.",
+    "El archivo detecta que {user} acaba de cruzar la salida. Tal vez sintió demasiado cerca el borde del velo. ¿Quién sigue despierto en el chat?",
+    "Se apagó la señal de {user}. Cuando el cosmos habla claro, pocos aguantan hasta el final. A ustedes que quedaron: ¿qué enigma abrimos ahora?",
+    "{user} prefirió volver a la versión oficial y dejó la sala. Mejor así; este archivo es solo para mentes que resisten la duda.",
+]
+
+DEPARTED_ANON_TEMPLATES = [
+    "Una mente acaba de cerrar el portal y abandonó la sala. No todos soportan escuchar lo que no sale en los libros. A los que siguen aquí: ¿qué quieren saber?",
+    "Alguien se retiró en silencio antes de tiempo. El archivo sigue abierto solo para quienes se atreven a mirar más allá. Lancen su pregunta.",
+    "Uno menos entre los despiertos. La verdad suele incomodar antes de liberar. A los que resisten esta noche, escriban su duda en el chat.",
+    "Detecto una salida silenciosa de la sala. Tal vez escuchó algo que prefirió olvidar. ¿Quién tiene el valor de preguntar ahora?",
+]
+
 FALLBACK_IDLE: List[Dict[str, Any]] = [
     {
         "type": "secret",
@@ -701,6 +737,8 @@ class ArchitectBrain:
         self._last_follow_idx = -1
         self._last_join_idx = -1
         self._last_greet_reply_idx = -1
+        self._last_nudge_idx = -1
+        self._last_depart_idx = -1
         self._last_domain_idx = -1
         self._recent_replies: List[str] = []
         self._subtopic_deck: List[str] = []
@@ -1067,6 +1105,33 @@ class ArchitectBrain:
         if raw:
             return _clean_speech(raw)
         return f"Ya sumamos {likes} pulsos de energía en el archivo. Quédense cerca: el próximo enigma del cosmos que abriré pocos se detienen a comprenderlo."
+
+    def reply_to_quiet_user_nudge(self, user: str) -> str:
+        safe_user = _first_name(user, "viajero")
+        choices = [i for i in range(len(USER_NUDGE_TEMPLATES)) if i != self._last_nudge_idx] or [0]
+        idx = random.choice(choices)
+        self._last_nudge_idx = idx
+        return USER_NUDGE_TEMPLATES[idx].format(user=safe_user)
+
+    def reply_to_silent_viewers(self, count: int) -> str:
+        n = max(1, int(count or 1))
+        if n == 1:
+            return random.choice(SILENT_VIEWER_ONE_TEMPLATES)
+        return random.choice(SILENT_VIEWERS_MANY_TEMPLATES).format(count=n)
+
+    def reply_to_user_departed(self, user: str = "") -> str:
+        safe_user = _first_name(user, "")
+        if safe_user:
+            pool = DEPARTED_NAMED_TEMPLATES
+            choices = [i for i in range(len(pool)) if i != self._last_depart_idx] or [0]
+            idx = random.choice(choices)
+            self._last_depart_idx = idx
+            return pool[idx].format(user=safe_user)
+        pool = DEPARTED_ANON_TEMPLATES
+        choices = [i for i in range(len(pool)) if i != self._last_depart_idx] or [0]
+        idx = random.choice(choices)
+        self._last_depart_idx = idx
+        return pool[idx]
 
     def evaluate_trivia_answer(self, user: str, comment: str, active_trivia: Dict[str, Any]) -> Optional[str]:
         kws = [k.lower() for k in (active_trivia.get("answer_keywords") or []) if k]

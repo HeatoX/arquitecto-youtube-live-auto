@@ -269,6 +269,60 @@ def test_14_vigil_mode_zero_tokens() -> None:
     )
 
 
+def test_15_presence_nudge_and_departure() -> None:
+    from architect_brain import ArchitectBrain
+    import asyncio, server
+    b = ArchitectBrain()
+    before = b.daily_calls
+    n1 = b.reply_to_quiet_user_nudge("Juan")
+    s1 = b.reply_to_silent_viewers(1)
+    s3 = b.reply_to_silent_viewers(3)
+    d_named = b.reply_to_user_departed("Juan")
+    d_anon = b.reply_to_user_departed("")
+    used = b.daily_calls - before
+    text_ok = (
+        used == 0
+        and "juan" in n1.lower()
+        and "3" in s3
+        and "juan" in d_named.lower()
+        and len(s1) > 20
+        and len(d_anon) > 20
+    )
+
+    now = time.time()
+    server._active_presence.clear()
+    server._last_depart_roast_ts = 0.0
+    server._clients.add(object())  # type: ignore
+    queued_items = []
+    while not server._queue.empty():
+        server._queue.get_nowait()
+        server._queue.task_done()
+    server._active_presence["juan"] = {"name": "Juan", "last_seen": now - 90.0, "nudged": False, "source": "chat"}
+    server._active_presence["viejo"] = {"name": "Viejo", "last_seen": now - 250.0, "nudged": False, "source": "chat"}
+    server.STATE["viewer_count"] = 3
+    asyncio.run(server._handle_viewer_count_change(3, 2))
+    while not server._queue.empty():
+        _, _, it = server._queue.get_nowait()
+        server._queue.task_done()
+        queued_items.append(it)
+    popped_juan = "juan" not in server._active_presence
+    pruned_viejo = "viejo" not in server._active_presence
+    named_roast = bool(queued_items) and ("juan" in queued_items[0]["text"].lower())
+
+    server._active_presence["ana"] = {"name": "Ana", "last_seen": now - 10.0, "nudged": False, "source": "chat"}
+    asyncio.run(server._handle_viewer_count_change(1, 0))
+    cleared_on_empty = (len(server._active_presence) == 0) and server._queue.empty()
+    server._clients.clear()
+
+    ok = text_ok and popped_juan and pruned_viejo and named_roast and cleared_on_empty
+    record(
+        15,
+        "Presence nudge + conspiratorial departure (0 tokens)",
+        ok,
+        f"tokens={used} popped={popped_juan} pruned={pruned_viejo} roast={named_roast} empty_clr={cleared_on_empty} | sample={d_named[:75]!r}",
+    )
+
+
 def main() -> int:
     tests = [
         test_01_compile,
@@ -285,6 +339,7 @@ def main() -> int:
         test_12_viral_mystery_persona,
         test_13_realms_assets_and_detection,
         test_14_vigil_mode_zero_tokens,
+        test_15_presence_nudge_and_departure,
     ]
     for fn in tests:
         try:
