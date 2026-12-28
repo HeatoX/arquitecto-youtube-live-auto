@@ -152,10 +152,9 @@
     backdrop-filter: blur(6px);
   }
 
-  /* Top Brand + Ultra-Compact Safe-Zone HUD (subtitles hidden; character & bottom 34% chat stay 100% clear!) */
+  /* Modo Cine Puro: todo el HUD superior oculto para mostrar 100% al personaje y los reinos sin textos encima */
   #top-bar {
-    position: absolute; top: 14.2%; left: 6.5%; right: 6.5%;
-    display: flex; flex-direction: column; gap: 4px; pointer-events: none; z-index: 12;
+    display: none !important;
   }
   body.wide #top-bar { top: 3%; left: 3%; right: auto; width: 42vw; max-width: 560px; }
   .brand-pill {
@@ -500,6 +499,8 @@
 
   function showTopicVisual(vis, durationSec) {
     if (!vis || !vis.url) return;
+    const tb = document.getElementById('top-bar');
+    if (tb && getComputedStyle(tb).display === 'none') return;
     clearTimeout(portalTimer);
     portalBadge.textContent = `📡 ARCHIVO · ${String(vis.label || 'CIENCIA').toUpperCase()}`;
     if (vis.kind === 'video') {
