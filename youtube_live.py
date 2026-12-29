@@ -41,6 +41,9 @@ LIVE_DESCRIPTION = (
     "El Archivo Cósmico está abierto en directo. Escribe tu pregunta en el chat sobre la Antártida, "
     "el universo, la simulación, civilizaciones perdidas, ciencia de frontera o misterios ocultos "
     "y El Arquitecto te responde en vivo.\n\n"
+    "💰 Crea tu cuenta en Binance (enlace oficial de referido):\n"
+    "👉 https://www.binance.com/register?ref=62934241\n\n"
+    "⚠️ Aviso: Incluye enlaces de afiliado sin costo adicional para ti. Contenido informativo, no es asesoría financiera.\n\n"
     "Emisión diaria automática • Contenido interactivo generado con IA."
 )
 
